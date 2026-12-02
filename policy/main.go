@@ -441,12 +441,5 @@ func arrayOf(m property.Map, key string) []property.Value {
 		return nil
 	}
 
-	array := value.AsArray()
-	out := make([]property.Value, 0, array.Len())
-
-	for _, item := range array.All {
-		out = append(out, item)
-	}
-
-	return out
+	return value.AsArray().AsSlice()
 }

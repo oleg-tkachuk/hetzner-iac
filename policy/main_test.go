@@ -309,7 +309,8 @@ func TestStringOf_AndArrayOf_SurviveEveryShapeAResourceCanHave(t *testing.T) {
 	subject := property.NewMap(map[string]property.Value{
 		"text":   property.New("value"),
 		"number": property.New(1.0),
-		"list":   property.New(property.NewArray([]property.Value{property.New("one")})),
+		"list":   property.New(property.NewArray([]property.Value{property.New("one"), property.New("two")})),
+		"empty":  property.New(property.NewArray(nil)),
 	})
 
 	assert.Equal(t, "value", stringOf(subject, "text"))
@@ -317,7 +318,12 @@ func TestStringOf_AndArrayOf_SurviveEveryShapeAResourceCanHave(t *testing.T) {
 	assert.Empty(t, stringOf(subject, "absent"))
 	assert.Empty(t, stringOf(property.NewMap(nil), "text"))
 
-	assert.Len(t, arrayOf(subject, "list"), 1)
+	list := arrayOf(subject, "list")
+	require.Len(t, list, 2)
+	assert.Equal(t, "one", list[0].AsString(), "order is the resource's own")
+	assert.Equal(t, "two", list[1].AsString())
+
+	assert.Empty(t, arrayOf(subject, "empty"))
 	assert.Empty(t, arrayOf(subject, "text"), "a string read as an array")
 	assert.Empty(t, arrayOf(subject, "absent"))
 }
