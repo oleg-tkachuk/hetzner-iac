@@ -389,7 +389,7 @@ tasks:
           printf '%s %s · go · nothing reached outside GOVULNCHECK_IGNORE\n' "{{._GO_OK}}" {{._GO_NAME | q}}
 
   deps:update:
-    desc: "Bump the direct dependencies and tools to the latest minor/patch, tidy, then prove it still builds"
+    desc: "Bump the direct dependencies and tools that have a newer minor/patch, tidy, then prove it still builds"
     # Majors are deliberately not crossed: they need an import-path /vN edit and
     # a read of the upstream CHANGELOG.
     #
@@ -420,11 +420,23 @@ tasks:
     # mfridman/interpolate v0.0.2; -u took interpolate to v0.2.0, whose API
     # goose does not compile against.
     #
+    # And only those with a newer version. `<path>@upgrade` on a module with
+    # none pins it where it is, and a requirer being upgraded may need it
+    # higher. Measured: cuelang.org/go v0.18.0 requires a pseudo-version of
+    # github.com/google/go-cmp past its last tag, and naming both failed with
+    #
+    #   cuelang.org/go@upgrade (v0.18.0) requires github.com/google/go-cmp@
+    #   v0.7.1-0.20261029223239-5deca1c7dab7, not github.com/google/go-cmp@
+    #   upgrade (v0.7.0)
+    #
+    # A module left unnamed is the resolver's to raise.
+    #
     # Tools too. A `tool` directive's module is marked // indirect when no
     # package imports it, so a module of tools alone listed no direct
-    # requirement and nothing moved; `go list tool` names their packages.
+    # requirement and nothing moved; `go list tool` names their packages, and
+    # each is named when its module, indirect or not, has a newer version.
     cmds:
-      - printf '%s %s · go · go get @upgrade, direct requirements and tools\n' "{{._GO_RUN}}" {{._GO_NAME | q}}
+      - printf '%s %s · go · go get @upgrade, direct requirements and tools with a newer version\n' "{{._GO_RUN}}" {{._GO_NAME | q}}
       - cmd: |-
           set -euo pipefail
 
@@ -443,13 +455,34 @@ tasks:
           # sibling's requirements, and an earlier module in the same run may
           # just have raised them. Read-only, go list then refuses the graph
           # ("updates to go.mod needed") before anything is bumped.
-          direct="$(go list -mod=mod -m -f '{{"{{"}}if and (not .Main) (not .Indirect){{"}}"}}{{"{{"}}.Path{{"}}"}}{{"{{"}}end{{"}}"}}' all | awk 'NF')"
-          tools="$(go list -mod=mod tool | awk 'NF')"
-          wanted="$(printf '%s\n%s\n' "${direct}" "${tools}" | awk 'NF { print $0 "@upgrade" }')"
+          #
+          # One line per module: its path, whether it is indirect, and the
+          # newer version -u found, if any. Indirect modules are listed too,
+          # because that is what a module of tools alone is.
+          modules="$(go list -mod=mod -m -u -f '{{"{{"}}if not .Main{{"}}"}}{{"{{"}}.Path{{"}}"}} {{"{{"}}.Indirect{{"}}"}} {{"{{"}}with .Update{{"}}"}}{{"{{"}}.Version{{"}}"}}{{"{{"}}end{{"}}"}}{{"{{"}}end{{"}}"}}' all | awk 'NF')"
+          # One line per tool package: its import path and its module's.
+          tools="$(go list -mod=mod -f '{{"{{"}}.ImportPath{{"}}"}} {{"{{"}}with .Module{{"}}"}}{{"{{"}}.Path{{"}}"}}{{"{{"}}end{{"}}"}}' tool | awk 'NF')"
+          direct="$(printf '%s\n' "${modules}" | awk '$2 == "false"')"
 
-          if [ -z "${wanted}" ]; then
+          if [ -z "${direct}" ] && [ -z "${tools}" ]; then
             printf '%s %s · go · go.mod lists no direct requirement and no tool — nothing to bump\n' "{{._GO_ERR}}" {{._GO_NAME | q}} >&2
             exit 1
+          fi
+
+          wanted="$(printf '%s\n' "${tools}" | MODULES="${modules}" awk '
+            BEGIN {
+              n = split(ENVIRON["MODULES"], line, "\n")
+              for (i = 1; i <= n; i++) {
+                if (split(line[i], f, " ") < 3) continue
+                newer[f[1]] = 1
+                if (f[2] == "false") print f[1] "@upgrade"
+              }
+            }
+            NF == 2 && ($2 in newer) { print $1 "@upgrade" }')"
+
+          if [ -z "${wanted}" ]; then
+            printf '%s %s · go · every direct requirement and tool is current — nothing to bump\n' "{{._GO_OK}}" {{._GO_NAME | q}}
+            exit 0
           fi
 
           # The guard above is not decoration: GNU xargs runs the command once
@@ -458,9 +491,11 @@ tasks:
           # nothing, so without the guard this task would behave differently
           # on Linux and on macOS.
           printf '%s\n' "${wanted}" | xargs go get
-      - go mod tidy
-      - go build -o /dev/null {{._GO_PKGS}}
-      - printf '%s %s · go · deps bumped — review git diff go.mod go.sum\n' "{{._GO_OK}}" {{._GO_NAME | q}}
+          # In the same script as the bump, so a tree with nothing to bump
+          # stops above without tidying, building or claiming a bump.
+          go mod tidy
+          go build -o /dev/null {{._GO_PKGS}}
+          printf '%s %s · go · deps bumped — review git diff go.mod go.sum\n' "{{._GO_OK}}" {{._GO_NAME | q}}
 
   deps:outdated:
     desc: "List dependencies with a newer version available (read-only)"
