@@ -53,6 +53,21 @@ vars:
   # A YAML comment line. A pin written in one is an example, not a pin: it
   # is neither counted nor rewritten.
   _TL_COMMENT_RE: '^[[:space:]]*#'
+  # An include Task may skip. Offline, from 3.55.0, it skips one that is not
+  # in the cache and says nothing — where a required one stops the load with
+  # the words in _TL_UNCACHED.
+  #
+  # Which includes those are is yq's to say, not a pattern's: Task takes
+  # `yes`, `on`, a quoted key, an alias and a value on the next line for
+  # `optional: true`. So the key is looked for, whatever it holds, and one
+  # include at a time is rewritten to require it, named in $NAME. Anchors
+  # are resolved first: Task honours the key when it arrives by a merge key
+  # or the whole include is an alias, and an alias rewritten in place would
+  # change every include that shares it.
+  _TL_OPTIONAL_KEY: optional
+  _TL_OPTIONAL_YQ: 'explode(.) | .includes // {} | to_entries[] | select((.value | tag) == "!!map") | select(.value | has("optional")) | .key'
+  _TL_REQUIRE_YQ: 'explode(.) | .includes[strenv(NAME)].optional = false'
+  _TL_UNCACHED: 'was not found in the cache'
   # A pin of this library, up to the ref; and the ref itself.
   _TL_PIN_RE: 'taskfiles\.git//[^?[:space:]''"]*\?ref='
   _TL_REF_RE: '[^[:space:]''"&]+'
@@ -170,6 +185,10 @@ tasks:
           # then not judged: a reading that lost one line would call a file
           # that is in use left over.
           fail=0
+          # yq reads which includes are optional; without it that one check
+          # is skipped and says so, rather than this module requiring a tool.
+          yq=0
+          if yq --version >/dev/null 2>&1; then yq=1; fi
           : > "$work/used"
           : > "$work/unread"
           for f in $files; do
@@ -180,6 +199,40 @@ tasks:
               awk '!/^(checking cache for|cache expired at|in offline mode)/ { print "    " $0 }' "$work/log" >&2
               fail=1
               loaded=0
+            fi
+            # An optional include that is not in the lock is skipped by the
+            # load above, silently, so it proves nothing about one. The file
+            # is loaded again once per optional include, with that one made
+            # required, from stdin: `-t -` resolves includes and the cache
+            # from this directory all the same. One at a time, because Task
+            # reads includes together and reports whichever stops it first:
+            # an optional local file that is absent — what optional is for —
+            # would otherwise hide a module the lock lacks on some runs.
+            # Only Task saying the cache lacks a module is a verdict.
+            # A file git lists and the tree lacks has nothing to read.
+            if [ "$loaded" = 1 ] && [ -f "$f" ]; then
+              if [ "$yq" = 0 ]; then
+                if KEY={{._TL_OPTIONAL_KEY | q}} COMMENT="$comment_re" awk '$0 !~ ENVIRON["COMMENT"] && index($0, ENVIRON["KEY"]) { hit = 1 } END { exit !hit }' "$f"; then
+                  printf '%s tasklib · yq absent — whether the optional includes of %s are in the lock was not checked\n' "{{._TL_WARN}}" "$f" >&2
+                fi
+              elif ! names=$(yq -r {{._TL_OPTIONAL_YQ | q}} "$f" 2> "$work/strict"); then
+                printf '%s tasklib · yq could not read %s — whether its optional includes are in the lock was not checked:\n' "{{._TL_WARN}}" "$f" >&2
+                awk '{ print "    " $0 }' "$work/strict" >&2
+              else
+                for name in $names; do
+                  if ! NAME="$name" yq {{._TL_REQUIRE_YQ | q}} "$f" > "$work/required" 2> "$work/strict"; then
+                    printf '%s tasklib · yq could not rewrite %s — whether its optional include %s is in the lock was not checked:\n' "{{._TL_WARN}}" "$f" "$name" >&2
+                    awk '{ print "    " $0 }' "$work/strict" >&2
+                    continue
+                  fi
+                  if ! (cd "$dir" && task -v -t - --offline --remote-cache-dir "$cache" --color=false --list-all) < "$work/required" > "$work/strict" 2>&1 \
+                    && UNCACHED={{._TL_UNCACHED | q}} awk 'index($0, ENVIRON["UNCACHED"]) { hit = 1 } END { exit !hit }' "$work/strict"; then
+                    printf '%s tasklib · %s marks the include %s optional, and it is not in the lock — offline, Task skips it and says nothing:\n' "{{._TL_ERR}}" "$f" "$name" >&2
+                    UNCACHED={{._TL_UNCACHED | q}} awk 'index($0, ENVIRON["UNCACHED"]) { print "    " $0 }' "$work/strict" >&2
+                    fail=1
+                  fi
+                done
+              fi
             fi
             # "<dir>\t<stem>\t<loaded>": a file Task named, and whether the
             # load it named it in went through — only then is it sure to be
