@@ -71,11 +71,11 @@ env:
   # Pinned in ci.yaml too, to the same version — a test holds the two
   # together, and Renovate bumps both in one pull request.
   # renovate: datasource=pypi depName=uv
-  UV_VERSION: "0.13.10"
+  UV_VERSION: "0.13.13"
   # renovate: datasource=go depName=github.com/rhysd/actionlint
   ACTIONLINT_VERSION: "v1.7.12"
   # renovate: datasource=github-releases depName=aquasecurity/trivy extractVersion=^v(?<version>.+)$
-  TRIVY_VERSION: "0.76.2"
+  TRIVY_VERSION: "0.77.0"
 
 jobs:
   # Every job installs the tool and then calls the SAME task an operator runs
