@@ -10,7 +10,7 @@ require (
 	github.com/hetznercloud/hcloud-go/v2 v2.54.0
 	github.com/opencontainers/go-digest v1.0.0
 	github.com/pulumi/pulumi-hcloud/sdk v1.44.0
-	github.com/pulumi/pulumi-kubernetes/sdk/v4 v4.35.0
+	github.com/pulumi/pulumi-kubernetes/sdk/v4 v4.35.1
 	github.com/pulumi/pulumi-random/sdk/v4 v4.21.6
 	github.com/pulumi/pulumi/sdk/v3 v3.279.0
 	github.com/pulumiverse/pulumi-talos/sdk v0.8.1
