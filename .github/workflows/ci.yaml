@@ -38,14 +38,14 @@ env:
   # extractVersion appears where the pin omits the `v` its upstream tag carries.
   # Without it Renovate compares "0.8.0" against a list of "v0.8.0" tags.
   # renovate: datasource=github-releases depName=golangci/golangci-lint
-  GOLANGCI_VERSION: "v2.15.0"
+  GOLANGCI_VERSION: "v2.16.0"
   # renovate: datasource=pypi depName=checkov
   CHECKOV_VERSION: "3.4.14"
   # uv runs the Python scanners, at the versions pinned here, through uvx.
   # Pinned in security.yaml too, to the same version — a test holds the two
   # together, and Renovate bumps both in one pull request.
   # renovate: datasource=pypi depName=uv
-  UV_VERSION: "0.13.13"
+  UV_VERSION: "0.13.14"
 
   # Same reason: a kubeconform release changing which schemas it accepts would
   # turn CI red with no commit of ours in between.
