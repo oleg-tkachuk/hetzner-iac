@@ -22,8 +22,8 @@ version: "3"
 #   K8S_CONTEXT   pin a cluster                            (default: current)
 #   HELM_NS       limit to one namespace          (default: every namespace)
 #   HELM_UNINSTALL_FLAGS  verbatim extra flags for `helm uninstall`
-#   RELEASE       required by uninstall: one release name, or `all`
-#   CONFIRM       required by uninstall: must name the context being emptied
+#   HELM_RELEASE  required by uninstall: one release name, or `all`
+#   HELM_CONFIRM  required by uninstall: must name the context being emptied
 # ─────────────────────────────────────────────────────────────────────────────
 # shell-verbatim: _HELM_CTX _HELM_KCTX _HELM_SCOPE _HELM_EVERY_STATE _HELM_UNINSTALL_FLAGS HELM_UNINSTALL_FLAGS
 
@@ -46,7 +46,7 @@ vars:
   # pending-install or uninstalling is neither listed before the prompt nor
   # removed after it.
   _HELM_EVERY_STATE: '-a'
-  # How many pages of releases RELEASE=all works through before it stops and
+  # How many pages of releases HELM_RELEASE=all works through before it stops and
   # says what is left: helm list returns one page (256 by default) at a time,
   # and a release that reports gone but stays listed must not loop for ever.
   _HELM_MAX_PASSES: '20'
@@ -80,18 +80,18 @@ tasks:
       - helm list{{._HELM_CTX}} {{._HELM_SCOPE}}
 
   uninstall:
-    desc: "Uninstall one Helm release, or RELEASE=all for every one in scope — destructive, asks first"
-    # One verb, and RELEASE says how much of it.
+    desc: "Uninstall one Helm release, or HELM_RELEASE=all for every one in scope — destructive, asks first"
+    # One verb, and HELM_RELEASE says how much of it.
     #
     # It was `uninstall-all`, with no way to remove a single release — so the
     # only uninstall this module offered was the one that empties a cluster.
-    # RELEASE is required, which keeps that property: the shortest command
+    # HELM_RELEASE is required, which keeps that property: the shortest command
     # cannot be the widest, and `all` has to be typed on purpose.
     #
     # Three locks now, because one is not enough for a task that can empty a
     # cluster.
     #
-    # CONFIRM must name the context being emptied. A prompt alone guards against
+    # HELM_CONFIRM must name the context being emptied. A prompt alone guards against
     # not meaning it; it does nothing about meaning it on the wrong cluster,
     # which is the mistake that actually happens — kubectl's current context is
     # ambient state nobody re-reads before typing a command.
@@ -99,10 +99,10 @@ tasks:
     # The context being emptied is K8S_CONTEXT when one is pinned, and only
     # otherwise the current one. `kubectl --context X config current-context`
     # does not answer that: it prints the kubeconfig's current context whatever
-    # --context says, so comparing against it let CONFIRM=dev through while
+    # --context says, so comparing against it let HELM_CONFIRM=dev through while
     # every helm call below went to the pinned prod.
     requires:
-      vars: [CONFIRM, RELEASE]
+      vars: [HELM_CONFIRM, HELM_RELEASE]
     preconditions:
       - sh: command -v helm >/dev/null
         msg: "helm is not installed — https://helm.sh/docs/intro/install/"
@@ -110,19 +110,19 @@ tasks:
           ctx={{if .K8S_CONTEXT}}{{.K8S_CONTEXT | q}}{{else}}"$(kubectl config current-context 2>/dev/null)"{{end}};
           test -n "$ctx"
           && kubectl config get-contexts -o name 2>/dev/null | WANT="$ctx" awk '$0 == ENVIRON["WANT"] { found = 1 } END { exit !found }'
-          && test {{.CONFIRM | q}} = "$ctx"
+          && test {{.HELM_CONFIRM | q}} = "$ctx"
         msg: |-
-          CONFIRM does not name the context this would empty.
-          Re-run with CONFIRM=<the context you mean>, after checking
+          HELM_CONFIRM does not name the context this would empty.
+          Re-run with HELM_CONFIRM=<the context you mean>, after checking
           which one that is:  {{if .K8S_CONTEXT}}K8S_CONTEXT={{.K8S_CONTEXT}}{{else}}kubectl config current-context{{end}}
-    prompt: "Uninstall {{if eq .RELEASE \"all\"}}EVERY Helm release{{else}}the Helm release {{.RELEASE}}{{end}} {{if .HELM_NS}}in {{.HELM_NS}}{{else}}in every namespace{{end}} on {{.CONFIRM}}. This cannot be undone. Continue?"
+    prompt: "Uninstall {{if eq .HELM_RELEASE \"all\"}}EVERY Helm release{{else}}the Helm release {{.HELM_RELEASE}}{{end}} {{if .HELM_NS}}in {{.HELM_NS}}{{else}}in every namespace{{end}} on {{.HELM_CONFIRM}}. This cannot be undone. Continue?"
     cmds:
       # Listed before removing, so the prompt above is answered with the list in
       # view rather than from memory.
       - printf '%s\n' "{{._HELM_RUN}} helm · about to uninstall:"
       - cmd: |-
           helm list{{._HELM_CTX}} {{._HELM_SCOPE}} {{._HELM_EVERY_STATE}} -q \
-            | awk -v want={{.RELEASE | q}} 'want == "all" || $1 == want { print "    " $0 }'
+            | awk -v want={{.HELM_RELEASE | q}} 'want == "all" || $1 == want { print "    " $0 }'
       # awk over helm's table rather than a JSON parse: a release name is a DNS
       # label, so the first two columns cannot contain a space, and this asks
       # nothing of the machine that helm has not already asked. The earlier
@@ -133,9 +133,9 @@ tasks:
           # A release named `all` would be shadowed by the selector. Refuse
           # rather than silently emptying the cluster instead of removing one
           # release: a helm release name is a DNS label, so `all` is legal.
-          if [ {{.RELEASE | q}} = all ] \
+          if [ {{.HELM_RELEASE | q}} = all ] \
              && helm list{{._HELM_CTX}} {{._HELM_SCOPE}} {{._HELM_EVERY_STATE}} -q | awk '$0 == "all" { found = 1 } END { exit !found }'; then
-            printf '%s\n' "{{._HELM_ERR}} helm · a release is named 'all', and RELEASE=all means EVERY release." >&2
+            printf '%s\n' "{{._HELM_ERR}} helm · a release is named 'all', and HELM_RELEASE=all means EVERY release." >&2
             printf '%s\n' "         Refusing rather than guessing. Scope it with HELM_NS=<namespace>, or rename it." >&2
             exit 1
           fi
@@ -143,9 +143,9 @@ tasks:
           # A named release that is not there is a typo, not a no-op: the
           # operator asked for something to be gone and it never was. Saying so
           # is the difference between "done" and "you removed nothing".
-          if [ {{.RELEASE | q}} != all ] \
-             && ! helm list{{._HELM_CTX}} {{._HELM_SCOPE}} {{._HELM_EVERY_STATE}} -q | WANT={{.RELEASE | q}} awk '$0 == ENVIRON["WANT"] { found = 1 } END { exit !found }'; then
-            printf '%s helm · no release named %s in scope\n' "{{._HELM_ERR}}" {{.RELEASE | q}} >&2
+          if [ {{.HELM_RELEASE | q}} != all ] \
+             && ! helm list{{._HELM_CTX}} {{._HELM_SCOPE}} {{._HELM_EVERY_STATE}} -q | WANT={{.HELM_RELEASE | q}} awk '$0 == ENVIRON["WANT"] { found = 1 } END { exit !found }'; then
+            printf '%s helm · no release named %s in scope\n' "{{._HELM_ERR}}" {{.HELM_RELEASE | q}} >&2
             exit 1
           fi
 
@@ -160,12 +160,12 @@ tasks:
           # trying the rest: a `cmd && say` per release dropped the failure on
           # the floor, and the step after it reported nothing left in scope.
           #
-          # RELEASE=all lists again after each pass, because helm lists one
+          # HELM_RELEASE=all lists again after each pass, because helm lists one
           # page at a time; it stops when a pass finds nothing, removes
           # nothing, or _HELM_MAX_PASSES is spent. The step below says what,
           # if anything, is left.
           set -euo pipefail
-          want={{.RELEASE | q}}
+          want={{.HELM_RELEASE | q}}
           passes=0
           while [ "$passes" -lt {{._HELM_MAX_PASSES | q}} ]; do
             passes=$((passes + 1))
@@ -191,7 +191,7 @@ tasks:
       # default, and --max 0 means the server's default, not "all"), so a
       # cluster holding more keeps the rest after a pass that went cleanly.
       - cmd: |-
-          if [ {{.RELEASE | q}} = all ]; then
+          if [ {{.HELM_RELEASE | q}} = all ]; then
             left=$(helm list{{._HELM_CTX}} {{._HELM_SCOPE}} {{._HELM_EVERY_STATE}} -q | awk '/./ { n++ } END { print n + 0 }')
             if [ "$left" -ne 0 ]; then
               printf '%s helm · %s release(s) still in scope after %s passes — see what is left with helm list\n' "{{._HELM_ERR}}" "$left" {{._HELM_MAX_PASSES | q}} >&2
