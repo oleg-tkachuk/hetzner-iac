@@ -20,7 +20,7 @@ version: "3"
 # `vars:`. In a repository with more than one component the top level is
 # shared with every other component — see README.md#variable-scoping.
 #
-#   VERSION            required by `bump`: the tag to pin, e.g. v15.0.0
+#   TASKLIB_VERSION    required by `bump`: the tag to pin, e.g. v15.0.0
 #   TASKLIB_FILES      list of the Taskfiles to act on
 #                      (default: every file git knows that is named like one)
 #   TASKLIB_CACHE_DIR  what Task takes as --remote-cache-dir, relative to each
@@ -71,9 +71,21 @@ vars:
   # A pin of this library, up to the ref; and the ref itself.
   _TL_PIN_RE: 'taskfiles\.git//[^?[:space:]''"]*\?ref='
   _TL_REF_RE: '[^[:space:]''"&]+'
+  # The repository a pin fetches from: its URL, up to the separator its path
+  # in the repository starts at.
+  _TL_REPO_RE: '[^[:space:]''"]*taskfiles\.git'
+  _TL_PATH_SEP: '//'
+  # Task takes a repository over SSH with no scheme, user@host/path, which
+  # git reads as a path on this machine: it is asked with the scheme put back.
+  _TL_SCHEME_SEP: '://'
+  _TL_SSH_SCHEME: 'ssh://'
   # What a tag may be spelt with: it is written into a URL's query, in a
   # YAML string, and nothing else belongs in either.
   _TL_VERSION_RE: '^[A-Za-z0-9._-]+$'
+  # Where a repository keeps its tags, and what `git ls-remote --exit-code`
+  # exits with when the remote has no ref of the name asked for.
+  _TL_TAG_REFS: 'refs/tags/'
+  _TL_NO_SUCH_REF: '2'
   # Both read the three expressions above from the environment, PIN, REF and
   # COMMENT: a value given with -v would have its backslashes read as escapes.
   # Prints "<ref>\t<file>" for every pin a file holds, each once.
@@ -88,6 +100,19 @@ vars:
         match(found, pin)
         r = substr(found, RLENGTH + 1)
         if (!seen[FILENAME, r]++) print r "\t" FILENAME
+      }
+    }
+  # Prints the repository of every pin a file holds, each once. REPO and SEP
+  # are read from the environment as well.
+  _TL_READ_REPOS: |-
+    BEGIN { repo = ENVIRON["REPO"]; sep = ENVIRON["SEP"]; pin = ENVIRON["PIN"]; ref = ENVIRON["REF"]; comment = ENVIRON["COMMENT"] }
+    $0 ~ comment || $0 !~ pin ref { next }
+    {
+      line = $0
+      while (match(line, repo sep)) {
+        url = substr(line, RSTART, RLENGTH - length(sep))
+        line = substr(line, RSTART + RLENGTH)
+        if (!seen[url]++) print url
       }
     }
   # Prints the file with the ref of every pin replaced by VERSION.
@@ -162,7 +187,7 @@ tasks:
             exit 1
           fi
           if [ "$(printf '%s\n' "$refs" | awk 'END { print NR }')" -gt 1 ]; then
-            printf '%s tasklib · the Taskfiles pin different refs — task tasklib:bump VERSION=<tag> moves them together:\n' "{{._TL_ERR}}" >&2
+            printf '%s tasklib · the Taskfiles pin different refs — task tasklib:bump TASKLIB_VERSION=<tag> moves them together:\n' "{{._TL_ERR}}" >&2
             sort "$work/pins" | awk '{ print "    " $0 }' >&2
             exit 1
           fi
@@ -385,22 +410,31 @@ tasks:
           done
 
   bump:
-    desc: "Pin every Taskfile to VERSION, then refresh every lock (VERSION=v15.0.0)"
+    desc: "Pin every Taskfile to TASKLIB_VERSION, a tag of the library, then refresh every lock (TASKLIB_VERSION=v15.0.0)"
+    # TASKLIB_VERSION, not VERSION: Task puts a Taskfile's own vars above the
+    # command line's, and a consumer that keeps its build's version in a
+    # top-level VERSION would have every pin moved to that instead.
     requires:
-      vars: [VERSION]
+      vars: [TASKLIB_VERSION]
     preconditions:
       # `requires` passes an empty value, and an empty ref is a pin on the
       # default branch.
       - sh: >-
-          printf '%s\n' {{.VERSION | q}} | RE={{._TL_VERSION_RE | q}} awk '$0 ~ ENVIRON["RE"] { found = 1 } END { exit !found }'
-        msg: "VERSION must be a tag name — letters, digits, dot, dash and underscore — e.g. VERSION=v15.0.0"
+          printf '%s\n' {{.TASKLIB_VERSION | q}} | RE={{._TL_VERSION_RE | q}} awk '$0 ~ ENVIRON["RE"] { found = 1 } END { exit !found }'
+        msg: "TASKLIB_VERSION must be a tag name — letters, digits, dot, dash and underscore — e.g. TASKLIB_VERSION=v15.0.0"
     cmds:
       - cmd: |-
           set -eu
-          version={{.VERSION | q}}
+          version={{.TASKLIB_VERSION | q}}
           pin_re={{._TL_PIN_RE | q}}
           ref_re={{._TL_REF_RE | q}}
           comment_re={{._TL_COMMENT_RE | q}}
+          repo_re={{._TL_REPO_RE | q}}
+          path_sep={{._TL_PATH_SEP | q}}
+          scheme_sep={{._TL_SCHEME_SEP | q}}
+          ssh_scheme={{._TL_SSH_SCHEME | q}}
+          tag_refs={{._TL_TAG_REFS | q}}
+          no_such_ref={{._TL_NO_SUCH_REF | q}}
           files=$({{._TL_LIST}})
           work=$(mktemp -d)
           trap 'rm -rf "$work"' EXIT
@@ -409,18 +443,51 @@ tasks:
           IFS=$nl
           set -f
 
-          moved=0
+          # The Taskfiles that pin the library, and the repositories they
+          # pin it from.
+          : > "$work/pinned"
+          : > "$work/repos"
           for f in $files; do
             [ -f "$f" ] || continue
             [ -n "$(PIN="$pin_re" REF="$ref_re" COMMENT="$comment_re" awk {{._TL_READ_PINS | q}} "$f")" ] || continue
+            printf '%s\n' "$f" >> "$work/pinned"
+            REPO="$repo_re" SEP="$path_sep" PIN="$pin_re" REF="$ref_re" COMMENT="$comment_re" awk {{._TL_READ_REPOS | q}} "$f" >> "$work/repos"
+          done
+          if [ ! -s "$work/pinned" ]; then
+            printf '%s tasklib · no Taskfile here pins the library with ?ref= — nothing to bump\n' "{{._TL_ERR}}" >&2
+            exit 1
+          fi
+
+          # Each repository is asked for the tag before a file is touched. A
+          # name that is no tag there — a commit, a branch, a release not yet
+          # made — would be written into every pin all the same, and surface
+          # as a download that fails with the pins already moved.
+          for repo in $(sort -u "$work/repos"); do
+            url=$repo
+            case "$repo" in
+              *"$scheme_sep"*) ;;
+              *@*) url="$ssh_scheme$repo" ;;
+            esac
+            asked=0
+            # After `--`: what a Taskfile spells as a repository is never read
+            # as an option of git's.
+            GIT_TERMINAL_PROMPT=0 git ls-remote --exit-code --tags -- "$url" "$tag_refs$version" > /dev/null 2> "$work/log" < /dev/null || asked=$?
+            [ "$asked" != 0 ] || continue
+            if [ "$asked" = "$no_such_ref" ]; then
+              printf '%s tasklib · %s has no tag %s — no Taskfile was changed; TASKLIB_VERSION names a tag of the library, e.g. TASKLIB_VERSION=v15.0.0\n' "{{._TL_ERR}}" "$repo" "$version" >&2
+            else
+              printf '%s tasklib · could not ask %s for the tag %s — no Taskfile was changed:\n' "{{._TL_ERR}}" "$repo" "$version" >&2
+              awk '{ print "    " $0 }' "$work/log" >&2
+            fi
+            exit 1
+          done
+
+          moved=0
+          for f in $(cat "$work/pinned"); do
             PIN="$pin_re" REF="$ref_re" COMMENT="$comment_re" VERSION="$version" awk {{._TL_MOVE_PINS | q}} "$f" > "$work/next"
             # Written through the file, not moved over it: its mode stays.
             cat "$work/next" > "$f"
             moved=$((moved + 1))
           done
-          if [ "$moved" = 0 ]; then
-            printf '%s tasklib · no Taskfile here pins the library with ?ref= — nothing to bump\n' "{{._TL_ERR}}" >&2
-            exit 1
-          fi
           printf '%s tasklib · %s Taskfile(s) pin %s\n' "{{._TL_OK}}" "$moved" "$version"
       - task: lock
