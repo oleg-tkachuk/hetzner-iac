@@ -35,7 +35,9 @@ import (
 // Manifest names the two halves of the directory.
 const (
 	// AllowManifests permit and never deny. Applying them changes no
-	// existing traffic.
+	// existing traffic, with one exception that is the point of it:
+	// 62-deny-pod-metadata.yaml keeps pods off the metadata service, which
+	// no pod but the CSI node plugin has a reason to reach.
 	//
 	// [0-8] rather than [0-4], which is what it was: adding
 	// 50-allow-acme.yaml put a policy in the directory that the glob did not
