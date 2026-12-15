@@ -10,6 +10,7 @@ implementation.
 | [etcd/](etcd) | is this file really an etcd snapshot, and how far had it applied |
 | [golangci/](golangci) | run golangci-lint at the version CI pins, and refuse another |
 | [image/](image) | bake the Talos snapshot the topology names, idempotently |
+| [k3ssecrets/](k3ssecrets) | generate a K3s cluster's CAs and admin certificate, or renew the certificate |
 | [nodes/](nodes) | the control-plane servers' public addresses, from the Hetzner API |
 | [orphans/](orphans) | which Hetzner resources no stack holds and the cluster does not use |
 | [recoverykit/](recoverykit) | the parts of a cluster that live nowhere but Pulumi's state |

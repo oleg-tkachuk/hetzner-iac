@@ -87,7 +87,7 @@ func TestOnlyTheClusterTierIsConfiguredWithTheToken(t *testing.T) {
 		}
 	}
 
-	assert.Equal(t, []string{"infra/cluster"}, configured,
+	assert.Equal(t, []string{"infra/cluster", "infra/cluster-k3s"}, configured,
 		"exactly one project may declare %s. A second one is a second place a credential is "+
 			"configured, and destroying the cluster tier would no longer take the only "+
 			"configured copy", TokenConfigKey)

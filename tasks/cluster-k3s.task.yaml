@@ -1,0 +1,140 @@
+# yaml-language-server: $schema=https://taskfile.dev/schema.json
+version: "3"
+
+silent: true
+
+# The K3s cluster tier, infra/cluster-k3s. The same verbs as cluster:*, for a
+# topology with `distribution: k3s`; everything Talos-specific — image bake,
+# talosconfig, etcd snapshots through talosctl — has no counterpart here yet.
+# Every layer under platform:* runs on this stack once its clusterStackRef
+# names it.
+
+vars:
+  _KS_DIR: '{{.ROOT}}/infra/cluster-k3s'
+  _KS_STACK: '{{.stack}}'
+  _KS_TOPOLOGY: '{{.ROOT}}/infra/cluster-k3s/cluster.{{.stack}}.yaml'
+
+tasks:
+  init:
+    desc: "Create the Pulumi stack for this K3s environment"
+    preconditions:
+      - sh: '[ -n "{{.stack}}" ]'
+        msg: "{{._STACK_USAGE | replace .TASK (default .TASK ._CALLER)}}"
+    cmds:
+      - cmd: |
+          set -euo pipefail
+          state="$({{.KIT_STACK}} ensure "{{._KS_DIR}}" "{{._KS_STACK}}")"
+          printf '%s\n' "{{._RUN}} cluster-k3s · stack · {{._KS_STACK}} ${state}"
+
+  token:
+    desc: "Store the Hetzner API token in this K3s stack, encrypted"
+    preconditions:
+      - sh: '[ -n "{{.stack}}" ]'
+        msg: "{{._STACK_USAGE}}"
+    deps:
+      - task: init
+        vars: {_CALLER: '{{default .TASK ._CALLER}}'}
+    cmds:
+      # Prompted or piped, never an argument: see cluster:token.
+      - cmd: |
+          set -euo pipefail
+          cd "{{._KS_DIR}}"
+          pulumi --stack "{{._KS_STACK}}" config set --secret hcloud:token
+          printf '%s\n' "{{._OK}} cluster-k3s · token · encrypted in Pulumi.{{._KS_STACK}}.yaml, which is gitignored"
+
+  secrets:
+    desc: "Generate the cluster's CAs and admin certificate into this stack, once"
+    preconditions:
+      - sh: '[ -n "{{.stack}}" ]'
+        msg: "{{._STACK_USAGE}}"
+      - sh: test -f "{{._KS_TOPOLOGY}}"
+        msg: "no topology at {{._KS_TOPOLOGY}} — cp infra/cluster-k3s/cluster.example.yaml {{._KS_TOPOLOGY}} and edit adminCIDRs"
+    deps:
+      - task: init
+        vars: {_CALLER: '{{default .TASK ._CALLER}}'}
+    cmds:
+      # Never over an existing bundle: a new CA is a new cluster, and every
+      # kubeconfig and joined node of the old one stops trusting it. The
+      # bundle goes from the generator into the encrypted config through a
+      # pipe, so it never touches a disk or a terminal.
+      - cmd: |
+          set -euo pipefail
+          cd "{{._KS_DIR}}"
+          if pulumi --non-interactive --stack "{{._KS_STACK}}" config get k3sSecrets >/dev/null 2>&1; then
+            printf '%s\n' "{{._SKIP}} cluster-k3s · secrets · already in the stack — a new CA would be a new cluster" >&2
+            exit 0
+          fi
+          cluster="$(go run "{{.ROOT}}/tools/topology" get cluster-name "{{._KS_TOPOLOGY}}")"
+          go run "{{.ROOT}}/tools/k3ssecrets" generate "$cluster" \
+            | pulumi --non-interactive --stack "{{._KS_STACK}}" config set --secret k3sSecrets
+          printf '%s\n' "{{._OK}} cluster-k3s · secrets · encrypted in Pulumi.{{._KS_STACK}}.yaml — back it up"
+
+  plan:
+    desc: "Show what applying the K3s cluster would change; change nothing"
+    preconditions:
+      - sh: '[ -n "{{.stack}}" ]'
+        msg: "{{._STACK_USAGE | replace .TASK (default .TASK ._CALLER)}}"
+    cmds:
+      - cmd: |
+          set -euo pipefail
+          cd "{{._KS_DIR}}"
+          pulumi --non-interactive --stack "{{._KS_STACK}}" preview --diff
+
+  apply:
+    desc: "Provision or converge the K3s cluster (idempotent)"
+    preconditions:
+      - sh: '[ -n "{{.stack}}" ]'
+        msg: "{{._STACK_USAGE}}"
+      - sh: test -f "{{._KS_TOPOLOGY}}"
+        msg: "no topology at {{._KS_TOPOLOGY}} — cp infra/cluster-k3s/cluster.example.yaml {{._KS_TOPOLOGY}} and edit adminCIDRs"
+    deps:
+      - task: plan
+        vars: {_CALLER: '{{default .TASK ._CALLER}}'}
+    prompt: "Apply the {{._KS_STACK}} K3s cluster? This creates servers, and replaces them when an input forces it."
+    cmds:
+      - cmd: |
+          set -euo pipefail
+          cd "{{._KS_DIR}}"
+          pulumi --non-interactive --stack "{{._KS_STACK}}" up --yes
+
+  destroy:
+    desc: "Destroy the K3s cluster. Asks first, because this deletes the servers."
+    preconditions:
+      - sh: '[ -n "{{.stack}}" ]'
+        msg: "{{._STACK_USAGE}}"
+    prompt: "Destroy the {{._KS_STACK}} K3s CLUSTER and every server in it?"
+    cmds:
+      # --ignore-protect for the same reason cluster:destroy gives. The CA
+      # bundle is stack config, not a resource, so it survives on its own.
+      - cmd: |
+          set -euo pipefail
+          cd "{{._KS_DIR}}"
+          pulumi --non-interactive --stack "{{._KS_STACK}}" destroy --yes --ignore-protect
+          printf '%s\n' "{{._SKIP}} cluster-k3s · secrets · kept in stack config — the CA outlives the servers"
+
+  outputs:
+    desc: "Show the K3s cluster stack outputs (secrets stay redacted)"
+    preconditions:
+      - sh: '[ -n "{{.stack}}" ]'
+        msg: "{{._STACK_USAGE}}"
+    cmds:
+      - cmd: |
+          set -euo pipefail
+          cd "{{._KS_DIR}}"
+          pulumi --non-interactive --stack "{{._KS_STACK}}" stack output
+
+  kubeconfig:
+    desc: "Write ./kubeconfig from the K3s cluster stack"
+    preconditions:
+      - sh: '[ -n "{{.stack}}" ]'
+        msg: "{{._STACK_USAGE | replace .TASK (default .TASK ._CALLER)}}"
+    cmds:
+      # Owner-only and whole or not at all, as cluster:kubeconfig writes it.
+      - cmd: |
+          set -euo pipefail
+          cd "{{._KS_DIR}}"
+          partial="$(mktemp "{{.ROOT}}/.kubeconfig.XXXXXX")"
+          trap 'rm -f "$partial"' EXIT
+          pulumi --non-interactive --stack "{{._KS_STACK}}" stack output kubeconfig --show-secrets > "$partial"
+          mv "$partial" "{{.ROOT}}/kubeconfig"
+          printf '%s\n' "{{._OK}} cluster-k3s · kubeconfig · wrote ./kubeconfig — export KUBECONFIG={{.ROOT}}/kubeconfig"

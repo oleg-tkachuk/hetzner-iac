@@ -60,6 +60,7 @@ const (
 	typeHcloudFirewall     = "hcloud:index/firewall:Firewall"
 	typeHcloudServer       = "hcloud:index/server:Server"
 	typeHcloudLoadBalancer = "hcloud:index/loadBalancer:LoadBalancer"
+	typeRandomPassword     = "random:index/randomPassword:RandomPassword"
 	typeHelmRelease        = "kubernetes:helm.sh/v3:Release"
 )
 
@@ -325,11 +326,15 @@ func clusterTierViolations(resources []policyx.AnalyzerResource) []violation {
 		out     []violation
 		servers int
 		bundles int
+		k3s     bool
 	)
 
 	for _, res := range resources {
-		if res.Type == typeHcloudServer {
+		switch res.Type {
+		case typeHcloudServer:
 			servers++
+		case clusterspec.K3sClusterResourceType:
+			k3s = true
 		}
 	}
 
@@ -339,6 +344,15 @@ func clusterTierViolations(resources []policyx.AnalyzerResource) []violation {
 
 	for _, res := range resources {
 		switch {
+		case k3s && res.Type == typeRandomPassword && !res.Options.Protect:
+			// The K3s join token: every node presents it and it encrypts the
+			// bootstrap data in etcd, so a regenerated one locks out every
+			// node that joins afterwards.
+			out = append(out, violation{
+				"the K3s join token is not protected. It encrypts the cluster's bootstrap data, " +
+					"and a regenerated one admits no new node.",
+				res.URN,
+			})
 		case res.Type == talossecrets.SecretsResourceType:
 			bundles++
 
@@ -364,7 +378,8 @@ func clusterTierViolations(resources []policyx.AnalyzerResource) []violation {
 		}
 	}
 
-	if bundles != 1 {
+	// A K3s tier keeps its CAs in stack config, not in a resource.
+	if !k3s && bundles != 1 {
 		out = append(out, violation{
 			fmt.Sprintf("the cluster tier holds %d Talos secrets bundles, not one. Every certificate "+
 				"descends from a single CA, and task cluster:secrets:export reads exactly one.", bundles),

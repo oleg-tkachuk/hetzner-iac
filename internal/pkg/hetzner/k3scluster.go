@@ -13,7 +13,7 @@ import (
 	clientcmdapi "k8s.io/client-go/tools/clientcmd/api"
 )
 
-const typeK3sCluster = clusterspec.Name + ":cluster:K3sCluster"
+const typeK3sCluster = clusterspec.K3sClusterResourceType
 
 // k3sTokenLength is the join token's length. Every node presents it, and it
 // also encrypts the bootstrap data K3s keeps in etcd.

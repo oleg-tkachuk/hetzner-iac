@@ -35,6 +35,8 @@ var nameLiteralsWithAReason = map[string]string{
 		"TestPolicyPack_IsNamedOnce holds it equal to the constant",
 	"infra/cluster/cluster.example.yaml": "an example topology, which must carry the apiVersion a " +
 		"real one carries — it is the document the schema accepts, not a reference to it",
+	"infra/cluster-k3s/cluster.example.yaml": "the K3s example topology, for the reason the " +
+		"Talos one has",
 	"internal/pkg/clusterspec/clusterspectest/clusterspectest.go": "the shared topology fixture, " +
 		"for the same reason: it is a document",
 	"Taskfile.yaml": "the log prefix every task prints, PROJECT_NAME beside it, and " +

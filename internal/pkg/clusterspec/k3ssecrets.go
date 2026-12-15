@@ -48,7 +48,7 @@ type KeyPair struct {
 const K3sSecretsConfigKey = "k3sSecrets"
 
 // K3sAdminUser is the admin certificate's common name.
-const K3sAdminUser = "hetzner-iac-admin"
+const K3sAdminUser = Name + "-admin"
 
 // k3sCAValidity is how long the CAs are valid. K3s rotates the leaf
 // certificates it issues; it never rotates a CA it was given.

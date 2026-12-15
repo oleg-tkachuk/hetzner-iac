@@ -26,9 +26,11 @@ bin/
 # for infra/cluster, whose binary is called `cluster` and was never listed.
 /charts
 /cluster
+/cluster-k3s
 /etcd
 /golangci
 /image
+/k3ssecrets
 /nodes
 /orphans
 /recoverykit

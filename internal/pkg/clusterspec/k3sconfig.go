@@ -196,10 +196,11 @@ func (args K3sNodeArgs) config() k3sConfig {
 		NodeExternalIP: args.PublicIP,
 		NodeLabel:      labelArgs(args.Labels),
 		NodeTaint:      args.Taints,
-		// The hcloud CCM initialises the node, as it does on Talos, and the
-		// kubelet asks for a serving certificate through a CSR so
-		// 30-cluster-services' approver and metrics-server work unchanged.
-		KubeletArg: []string{"cloud-provider=external", "rotate-server-certificates=true"},
+		// The hcloud CCM initialises the node, as it does on Talos. The
+		// kubelet's serving certificate needs no CSR here: K3s signs it with
+		// the server CA, which is the CA metrics-server already trusts, so
+		// 30-cluster-services' approver simply finds nothing to approve.
+		KubeletArg: []string{"cloud-provider=external"},
 	}
 
 	if args.Init {
