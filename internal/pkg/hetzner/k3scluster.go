@@ -15,13 +15,6 @@ import (
 
 const typeK3sCluster = clusterspec.K3sClusterResourceType
 
-// The component's own output names.
-const (
-	k3sOutputKubeconfig = "kubeconfig"
-	k3sOutputEndpoint   = "endpoint"
-	k3sOutputNetworkID  = "networkId"
-)
-
 // k3sTokenLength is the join token's length. Every node presents it, and it
 // also encrypts the bootstrap data K3s keeps in etcd.
 const k3sTokenLength = 48
@@ -149,11 +142,11 @@ func NewK3sCluster(ctx *pulumi.Context, name string, args *K3sClusterArgs, opts 
 	component.NodeAddresses = addresses
 
 	if err := ctx.RegisterResourceOutputs(component, pulumi.Map{
-		k3sOutputKubeconfig: component.Kubeconfig,
-		k3sOutputEndpoint:   component.Endpoint,
+		"kubeconfig":        component.Kubeconfig,
+		"endpoint":          component.Endpoint,
 		"apiLoadBalancerIp": component.APILoadBalancerIP,
 		"apiServiceHost":    component.APIServiceHost,
-		k3sOutputNetworkID:  component.NetworkID,
+		"networkId":         component.NetworkID,
 		"podCidr":           component.PodCIDR,
 		"serviceCidr":       component.ServiceCIDR,
 		"ingressIpv4Id":     component.IngressIPv4ID,

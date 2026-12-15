@@ -134,6 +134,15 @@ linters:
         linters:
           - goconst
 
+      # A component's registered outputs are keyed by the names its struct
+      # tags declare, and TestComponentOutputs_AreTheFieldsTheyAreTaggedAs reads
+      # those keys as literals. Two cluster components register the same
+      # names, so a constant would hide them from the one check comparing them.
+      - path: ^internal/pkg/hetzner/[^/]+\.go$
+        text: "string `(kubeconfig|endpoint|networkId)` has"
+        linters:
+          - goconst
+
       # Tests legitimately repeat structure, use long literals, and assert
       # against values that would be constants in production code.
       - path: _test\.go
