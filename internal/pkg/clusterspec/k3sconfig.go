@@ -20,10 +20,11 @@ import (
 // interpolates an address into YAML is one bad value away from a document
 // that parses as something else.
 //
-// The user data is visible to anything on the node that reaches the Hetzner
-// metadata service, which is why layers/20-network-policy denies pods that
-// address by default. It carries the join token on every node and the CA keys
-// on the first control-plane node.
+// The user data carries the join token on every node and the CA keys on the
+// first control-plane node. It is visible to anything on the node that
+// reaches the Hetzner metadata service, which is why
+// layers/20-network-policy denies pods that address whatever else it allows,
+// and cloud-init keeps copies of it on disk, which k3sScrubScript removes.
 
 // Paths on a K3s node.
 const (
@@ -33,7 +34,31 @@ const (
 	k3sTLSDir          = "/var/lib/rancher/k3s/server/tls"
 	k3sInstallerURL    = "https://raw.githubusercontent.com/k3s-io/k3s/%s/install.sh"
 	k3sInstallPath     = "/usr/local/sbin/k3s-first-boot"
+	// k3sScrubPath is in cloud-init's per-boot directory, so the copies it
+	// removes are removed again on every boot that rewrites them.
+	k3sScrubPath = "/var/lib/cloud/scripts/per-boot/k3s-scrub-user-data"
 )
+
+// k3sUserDataCopies are where cloud-init keeps the user data, or a structure
+// it parsed from it, on the node: the raw and processed documents and the
+// merged cloud-config under the instance directory, the cached datasource
+// that holds the raw document again, and the merged config and sensitive
+// instance data under /run. The files it wrote, config.yaml and the CAs, are
+// what K3s runs from and are not copies.
+//
+// Every boot rewrites some of them: cloud-init stores the user data from its
+// cache, or, with the cache gone, from the metadata service. The scrub
+// therefore runs on every boot, and removing the cache costs one fetch per
+// boot; the per-instance modules stay done, since cloud-init recognises the
+// instance by the id under /var/lib/cloud/data.
+var k3sUserDataCopies = []string{
+	"/var/lib/cloud/instance/user-data.txt",
+	"/var/lib/cloud/instance/user-data.txt.i",
+	"/var/lib/cloud/instance/cloud-config.txt",
+	"/var/lib/cloud/instance/obj.pkl",
+	"/run/cloud-init/combined-cloud-config.json",
+	"/run/cloud-init/instance-data-sensitive.json",
+}
 
 // The first-boot install retries, because cloud-init runs it exactly once and
 // the server's user data is ignored after creation: a node whose one curl
@@ -162,11 +187,14 @@ func BuildK3sUserData(args K3sNodeArgs) (string, error) {
 		role = "server"
 	}
 
-	files = append(files, cloudFile{
-		Path:        k3sInstallPath,
-		Permissions: "0700",
-		Content:     k3sInstallScript(args.Topology.K3s.Version, role),
-	})
+	files = append(files,
+		cloudFile{
+			Path:        k3sInstallPath,
+			Permissions: "0700",
+			Content:     k3sInstallScript(args.Topology.K3s.Version, role),
+		},
+		cloudFile{Path: k3sScrubPath, Permissions: "0700", Content: k3sScrubScript()},
+	)
 
 	document, err := yaml.Marshal(cloudConfig{
 		WriteFiles: files,
@@ -192,7 +220,7 @@ attempt=1
 while :; do
   if curl -sfL --retry 3 -o /run/k3s-install.sh '%s' &&
     INSTALL_K3S_VERSION='%s' INSTALL_K3S_EXEC='%s' sh /run/k3s-install.sh; then
-    exit 0
+    exec %s
   fi
   if [ "$attempt" -ge %d ]; then
     echo "k3s install failed after $attempt attempts" >&2
@@ -201,7 +229,16 @@ while :; do
   attempt=$((attempt + 1))
   sleep %d
 done
-`, installer, version, role, k3sInstallAttempts, k3sInstallBackoff)
+`, installer, version, role, k3sScrubPath, k3sInstallAttempts, k3sInstallBackoff)
+}
+
+// k3sScrubScript removes cloud-init's copies of the user data. Cloud-init
+// runs it on every boot, the first included, and the install runs it again
+// once K3s has started.
+// It removes nothing K3s reads, so it is safe at any point: the CAs and the
+// config are where K3s keeps them, not copies.
+func k3sScrubScript() string {
+	return "#!/bin/sh\nrm -f " + strings.Join(k3sUserDataCopies, " ") + "\n"
 }
 
 func (args K3sNodeArgs) check() error {

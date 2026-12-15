@@ -46,7 +46,9 @@ SSH and no provider beyond the existing ones is added.
 - The user data carries a join token on every node and the CA keys on the
   first server. Workers get the agent token only; the server token, which
   admits a server and decrypts the bootstrap data, stays on the control plane. It is readable from the node through the Hetzner metadata
-  service, which 20-network-policy already closes to pods by default.
+  service, which 20-network-policy denies to every pod but the CSI node
+  plugin whether or not the default deny is on, and cloud-init's copies of
+  it on disk are removed once K3s has started and again on every boot.
 - User data changes are ignored after a node exists. A K3s configuration
   change reaches a node only through a deliberate replacement.
 - Upgrades (system-upgrade-controller), etcd snapshots (`k3s etcd-snapshot`)
