@@ -23,7 +23,7 @@ vars:
   _PL_STACK: '{{.stack}}'
   _PL_LAYERS: '{{.LAYERS}}'
   # The cluster tier — the stack every layer references.
-  _PL_CLUSTER_DIR: '{{.ROOT}}/infra/cluster'
+  _PL_CLUSTER_DIR: '{{.ROOT}}/infra/cluster-k8s'
   # init's row format: one layer per row. A name past the width pushes its own
   # row and no other.
   _PL_ROW: '%-24s %-9s %s'

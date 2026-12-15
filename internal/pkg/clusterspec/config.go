@@ -34,10 +34,10 @@ import (
 // A constant because four places had to spell it identically — the token
 // resolver, the state reader, `tools/topology` and `tools/talos` — and three
 // of them spelled it as a literal.
-const ClusterDir = "infra/cluster"
+const ClusterDir = "infra/cluster-k8s"
 
 // Topology is the committed description of a cluster: what
-// infra/cluster/cluster.<stack>.yaml deserialises into.
+// infra/cluster-k8s/cluster.<stack>.yaml deserialises into.
 //
 // It is committed on purpose. A cluster must be reviewable in a diff before
 // it exists and reproducible from a clone, which rules out parameters that
@@ -532,7 +532,7 @@ func (t *Topology) PublicIPv4Enabled() bool {
 // TotalWorkers is how many worker nodes every pool adds up to.
 //
 // Exported because two things read it and must agree: NewCluster turns zero
-// workers into scheduling on the control plane, and infra/cluster reports that
+// workers into scheduling on the control plane, and infra/cluster-k8s reports that
 // decision. Computed twice, the report and the cluster could disagree.
 func (t *Topology) TotalWorkers() int {
 	total := 0

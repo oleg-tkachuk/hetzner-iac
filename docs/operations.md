@@ -187,7 +187,7 @@ Only two ports are open — the Kubernetes API and the Talos API — and only fr
 `network.adminCIDRs`. From any other address both time out, which looks like a
 broken cluster and is a filtered port.
 
-Widening the list needs the topology file, `infra/cluster/cluster.<stack>.yaml`,
+Widening the list needs the topology file, `infra/cluster-k8s/cluster.<stack>.yaml`,
 which is gitignored and is the one input the stack does not give back. Keep a
 copy with the Hetzner token. If it is lost, rebuild it from
 `cluster.example.yaml` and `pulumi stack export`, then check with
@@ -214,7 +214,7 @@ touched.
    server ids in `pulumi stack export`:
 
    ```bash
-   bash -c 'cd infra/cluster && HCLOUD_TOKEN="$(pulumi config get hcloud:token --stack <stack>)" hcloud primary-ip list -o json | jq -r ".[] | \"\(.id) \(.ip) server \(.assignee_id)\""'
+   bash -c 'cd infra/cluster-k8s && HCLOUD_TOKEN="$(pulumi config get hcloud:token --stack <stack>)" hcloud primary-ip list -o json | jq -r ".[] | \"\(.id) \(.ip) server \(.assignee_id)\""'
    ```
 
 2. Import them as `<node>-ipv4` under the control-plane component:
@@ -229,14 +229,14 @@ touched.
    ```
 
    ```bash
-   bash -c 'cd infra/cluster && pulumi import --stack <stack> --file <that file> --generate-code=false --protect'
+   bash -c 'cd infra/cluster-k8s && pulumi import --stack <stack> --file <that file> --generate-code=false --protect'
    ```
 
 3. Drop the imported `assigneeId` input, which the provider refuses beside a
    `location`:
 
    ```bash
-   bash -c 'cd infra/cluster && pulumi stack export --stack <stack> > state.json && jq "(.deployment.resources[] | select(.type==\"hcloud:index/primaryIp:PrimaryIp\") | .inputs) |= del(.assigneeId)" state.json > state.new.json && pulumi stack import --stack <stack> --file state.new.json'
+   bash -c 'cd infra/cluster-k8s && pulumi stack export --stack <stack> > state.json && jq "(.deployment.resources[] | select(.type==\"hcloud:index/primaryIp:PrimaryIp\") | .inputs) |= del(.assigneeId)" state.json > state.new.json && pulumi stack import --stack <stack> --file state.new.json'
    ```
 
 4. `task cluster:plan stack=<stack>` should show the three addresses renamed,
@@ -262,7 +262,7 @@ is not touched.
 1. Find the ingress load balancer's two address ids:
 
    ```bash
-   bash -c 'cd infra/cluster && HCLOUD_TOKEN="$(pulumi config get hcloud:token --stack <stack>)" hcloud load-balancer describe <cluster>-ingress -o json | jq -r "\"\(.public_net.ipv4.id) \(.public_net.ipv6.id)\""'
+   bash -c 'cd infra/cluster-k8s && HCLOUD_TOKEN="$(pulumi config get hcloud:token --stack <stack>)" hcloud load-balancer describe <cluster>-ingress -o json | jq -r "\"\(.public_net.ipv4.id) \(.public_net.ipv6.id)\""'
    ```
 
 2. Import them under the cluster component:
@@ -278,7 +278,7 @@ is not touched.
    ```
 
    ```bash
-   bash -c 'cd infra/cluster && pulumi import --stack <stack> --file <that file> --generate-code=false --protect'
+   bash -c 'cd infra/cluster-k8s && pulumi import --stack <stack> --file <that file> --generate-code=false --protect'
    ```
 
 3. Drop the imported `assigneeId` and `assigneeType` inputs. The load balancer
@@ -286,7 +286,7 @@ is not touched.
    without an `assigneeId`:
 
    ```bash
-   bash -c 'cd infra/cluster && pulumi stack export --stack <stack> > state.json && jq "(.deployment.resources[] | select(.type==\"hcloud:index/primaryIp:PrimaryIp\" and (.urn | contains(\"-ingress-\"))) | .inputs) |= del(.assigneeId, .assigneeType)" state.json > state.new.json && pulumi stack import --stack <stack> --file state.new.json'
+   bash -c 'cd infra/cluster-k8s && pulumi stack export --stack <stack> > state.json && jq "(.deployment.resources[] | select(.type==\"hcloud:index/primaryIp:PrimaryIp\" and (.urn | contains(\"-ingress-\"))) | .inputs) |= del(.assigneeId, .assigneeType)" state.json > state.new.json && pulumi stack import --stack <stack> --file state.new.json'
    ```
 
 4. `task cluster:plan stack=<stack>` should show the two addresses renamed,

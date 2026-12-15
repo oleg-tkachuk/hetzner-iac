@@ -33,7 +33,7 @@ const modulePath = "github.com/oleg-tkachuk/hetzner-iac"
 var nameLiteralsWithAReason = map[string]string{
 	"policy/PulumiPolicy.yaml": "the pack's manifest, read by the Pulumi CLI before any Go runs. " +
 		"TestPolicyPack_IsNamedOnce holds it equal to the constant",
-	"infra/cluster/cluster.example.yaml": "an example topology, which must carry the apiVersion a " +
+	"infra/cluster-k8s/cluster.example.yaml": "an example topology, which must carry the apiVersion a " +
 		"real one carries — it is the document the schema accepts, not a reference to it",
 	"infra/cluster-k3s/cluster.example.yaml": "the K3s example topology, for the reason the " +
 		"Talos one has",
@@ -44,7 +44,7 @@ var nameLiteralsWithAReason = map[string]string{
 		"line of output. COMPONENT_PACKAGE is not: it is what cmd/target resolves a " +
 		"group: selector against, and TestComponentPackage_MatchesTheClusterName holds it equal",
 	"Taskfile.dev.yaml": "the same log prefix, in the second entry point",
-	"infra/cluster/cluster.schema.json": "the JSON Schema an editor validates a topology against " +
+	"infra/cluster-k8s/cluster.schema.json": "the JSON Schema an editor validates a topology against " +
 		"as it is typed. TestTopologySchema_PinsTheApiVersionThatGoAccepts holds it equal",
 }
 
@@ -187,7 +187,7 @@ func namesTheProject(t *testing.T, root, path string) bool {
 func TestTopologySchema_PinsTheApiVersionThatGoAccepts(t *testing.T) {
 	t.Parallel()
 
-	raw, err := os.ReadFile(filepath.Join("..", "..", "infra", "cluster", "cluster.schema.json"))
+	raw, err := os.ReadFile(filepath.Join("..", "..", "infra", "cluster-k8s", "cluster.schema.json"))
 	require.NoError(t, err)
 
 	assert.Contains(t, string(raw), `"const": "`+clusterspec.Name+`/v1"`,

@@ -1,7 +1,7 @@
-# yaml-language-server: $schema=../cluster/cluster.schema.json
+# yaml-language-server: $schema=../cluster-k8s/cluster.schema.json
 #
 # A K3s cluster. Copy to cluster.<stack>.yaml and set adminCIDRs. Everything
-# outside the k3s block means what it means for infra/cluster.
+# outside the k3s block means what it means for infra/cluster-k8s.
 apiVersion: hetzner-iac/v1
 kind: Cluster
 metadata:

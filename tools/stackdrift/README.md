@@ -4,7 +4,7 @@ Reports every resource the cloud no longer agrees with, for every tier's and
 every layer's stack in one environment.
 
 ```bash
-go run ./tools/stackdrift --stack dev infra/cluster infra/backup layers/10-node-platform …
+go run ./tools/stackdrift --stack dev infra/cluster-k8s infra/backup layers/10-node-platform …
 ```
 
 `task platform:drift stack=dev` runs it over every project, in order.

@@ -173,5 +173,5 @@ func TestNewK3sCluster_RefusesATalosTopology(t *testing.T) {
 	}, pulumi.WithMocks("hetzner-iac", "test", newRecorder()))
 
 	require.Error(t, err)
-	assert.Contains(t, err.Error(), "infra/cluster")
+	assert.Contains(t, err.Error(), "infra/cluster-k8s")
 }

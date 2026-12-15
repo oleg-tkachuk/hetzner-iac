@@ -175,9 +175,9 @@ pre-commit:
     # credentials and a preview.
     - name: cluster-topology
       tags: [config]
-      glob: "infra/cluster/cluster.*.yaml"
+      glob: "infra/cluster-k8s/cluster.*.yaml"
       env: *single_thread
-      run: go run ./tools/topology infra/cluster
+      run: go run ./tools/topology infra/cluster-k8s
 
     # Exact chart versions, no floating tags.
     - name: chart-pins

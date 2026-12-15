@@ -3,7 +3,7 @@
 // Pulumi Automation API. Nothing is written — a refresh preview reads the
 // cloud and leaves the state as it was.
 //
-//	stackdrift --stack dev infra/cluster infra/backup layers/10-node-platform …
+//	stackdrift --stack dev infra/cluster-k8s infra/backup layers/10-node-platform …
 //
 // It exits 1 when anything drifted or a stack could not be read, so a
 // scheduled run can fail on it. The report itself lives in

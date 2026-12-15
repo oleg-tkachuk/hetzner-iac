@@ -327,7 +327,7 @@ func TestOutputNames_ArePinnedWithoutException(t *testing.T) {
 }
 
 // The producer side of this contract is checked where the producer lives:
-// infra/cluster's TestExports_CoverEveryDeclaredOutput compares the names it
+// infra/cluster-k8s's TestExports_CoverEveryDeclaredOutput compares the names it
 // publishes with Declared, and TestExports_CarryTheValueEachNamePromises
 // compares the values.
 //

@@ -2,7 +2,7 @@ package clusterspec
 
 import "strings"
 
-// The committed topology of one stack is cluster.<stack>.yaml. infra/cluster
+// The committed topology of one stack is cluster.<stack>.yaml. infra/cluster-k8s
 // loads it by that name, and every tool that finds topologies on disk reads
 // the stack back out of it, so the rule is spelled here once.
 const (

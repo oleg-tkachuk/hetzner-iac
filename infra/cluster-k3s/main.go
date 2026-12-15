@@ -1,6 +1,6 @@
 // Command hetzner-cluster-k3s provisions the K3s cluster tier.
 //
-// The counterpart of infra/cluster for a K3s topology. It publishes the same
+// The counterpart of infra/cluster-k8s for a K3s topology. It publishes the same
 // versioned contract, so a layer reads this stack exactly as it reads the
 // Talos one; talosconfig is exported empty, because the contract is total.
 //
@@ -30,7 +30,7 @@ import (
 )
 
 // Operator-facing outputs, outside the versioned contract for the reason
-// infra/cluster gives.
+// infra/cluster-k8s gives.
 const (
 	OutputControlPlaneAddresses = "controlPlaneAddresses"
 	OutputK3sVersion            = "k3sVersion"
@@ -160,7 +160,7 @@ func information(topology *clusterspec.Topology, cluster *hetzner.K3sCluster) ma
 }
 
 // clusterToken is the Hetzner token as the contract publishes it, for the
-// reason infra/cluster's clusterToken gives.
+// reason infra/cluster-k8s's clusterToken gives.
 func clusterToken(ctx *pulumi.Context) pulumi.StringOutput {
 	log := pulumilog.New(ctx)
 

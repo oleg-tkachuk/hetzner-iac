@@ -41,7 +41,7 @@ func producers(t *testing.T) []string {
 
 	for _, pattern := range []string{
 		filepath.Join(root, "layers", "*", "*.go"),
-		filepath.Join(root, "infra", "cluster", "*.go"),
+		filepath.Join(root, "infra", "cluster-k8s", "*.go"),
 		// backup is a tier rather than a layer: it creates Hetzner resources
 		// only, so it is beside the cluster rather than under layers/.
 		filepath.Join(root, "infra", "backup", "*.go"),

@@ -34,7 +34,7 @@ var yamlFixtureLocation = regexp.MustCompile(`(?m)location:\s*([a-z0-9]+)\s*\}?\
 
 // exampleTopology is the committed cluster config — the file an operator
 // copies, and the anchor for what a location is.
-const exampleTopology = "infra/cluster/cluster.example.yaml"
+const exampleTopology = "infra/cluster-k8s/cluster.example.yaml"
 
 // TestProbeLocation_IsTheOneTheClusterConfigNames is the contract, and it runs
 // from internal/ci because it is the only package that can see all three

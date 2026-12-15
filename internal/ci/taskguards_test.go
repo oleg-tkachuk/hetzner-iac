@@ -511,7 +511,7 @@ func TestDestroy_AsksAndSaysWhatSurvives(t *testing.T) {
 // above, and it is the one that was missing.
 //
 // `cluster:machine-config:check` asked for `stack=` and never read it: its
-// command validates every topology in infra/cluster, so there was nothing
+// command validates every topology in infra/cluster-k8s, so there was nothing
 // per-stack about it. A new task then copied the shape —
 // `cluster:talosctl:install` inherited the guard and, worse, a precondition on
 // a topology file that is gitignored, which made it fail on exactly the fresh

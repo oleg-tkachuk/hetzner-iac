@@ -250,7 +250,7 @@ func run(ctx context.Context, pulumi pulumiReader, out io.Writer, args []string,
 	// Validated before it is joined onto a path, rather than annotated after.
 	// A stack name is a Pulumi identifier and nothing here needs it to be
 	// more: one carrying a separator would look for a topology somewhere
-	// other than infra/cluster and report the miss as a missing file, which
+	// other than infra/cluster-k8s and report the miss as a missing file, which
 	// reads as "never created" for a name that was simply wrong.
 	if !stackName.MatchString(stack) {
 		return fmt.Errorf("%q is not a stack name: letters, digits, %s", stack, stackNameExtra)

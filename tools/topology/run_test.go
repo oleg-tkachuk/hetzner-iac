@@ -80,7 +80,7 @@ func TestRun_DefaultsToTheRepositoryDirectory(t *testing.T) {
 	_, err := run(nil, &bytes.Buffer{}, &bytes.Buffer{})
 
 	require.Error(t, err)
-	assert.Contains(t, err.Error(), `directory "infra/cluster" does not exist`)
+	assert.Contains(t, err.Error(), `directory "infra/cluster-k8s" does not exist`)
 }
 
 func TestRun_NothingToCheckIsAnError(t *testing.T) {
