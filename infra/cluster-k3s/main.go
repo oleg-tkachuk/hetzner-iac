@@ -33,7 +33,6 @@ import (
 // infra/cluster-k8s gives.
 const (
 	OutputControlPlaneAddresses = "controlPlaneAddresses"
-	OutputK3sVersion            = "k3sVersion"
 	OutputKubernetesVersion     = "kubernetesVersion"
 )
 
@@ -147,6 +146,9 @@ func exports(topology *clusterspec.Topology, cluster *hetzner.K3sCluster, token 
 		clusterref.OutputDistribution:   pulumi.String(clusterspec.DistributionK3s),
 		clusterref.OutputAPIServiceHost: cluster.APIServiceHost,
 		clusterref.OutputAPIServicePort: pulumi.Int(clusterspec.PortKubeAPI),
+
+		// What 10-node-platform's upgrade Plans roll every node to.
+		clusterref.OutputK3sVersion: pulumi.String(topology.K3s.Version),
 	}
 }
 
@@ -154,7 +156,6 @@ func exports(topology *clusterspec.Topology, cluster *hetzner.K3sCluster, token 
 func information(topology *clusterspec.Topology, cluster *hetzner.K3sCluster) map[string]pulumi.Input {
 	return map[string]pulumi.Input{
 		OutputControlPlaneAddresses: cluster.NodeAddresses,
-		OutputK3sVersion:            pulumi.String(topology.K3s.Version),
 		OutputKubernetesVersion:     pulumi.String(topology.Kubernetes.Version),
 	}
 }

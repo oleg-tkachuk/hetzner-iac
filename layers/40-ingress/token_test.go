@@ -78,6 +78,7 @@ func (m clusterTier) NewResource(args pulumi.MockResourceArgs) (string, resource
 		resource.PropertyKey(clusterref.OutputDistribution):      resource.NewStringProperty("talos"),
 		resource.PropertyKey(clusterref.OutputAPIServiceHost):    resource.NewStringProperty("localhost"),
 		resource.PropertyKey(clusterref.OutputAPIServicePort):    resource.NewNumberProperty(7445),
+		resource.PropertyKey(clusterref.OutputK3sVersion):        resource.NewStringProperty(""),
 		resource.PropertyKey(clusterref.OutputRoutingMode):       resource.NewStringProperty(clusterspec.RoutingModeNative),
 		resource.PropertyKey(clusterref.OutputDomain):            resource.NewStringProperty(""),
 		resource.PropertyKey(clusterref.OutputDNSZone):           resource.NewStringProperty(""),

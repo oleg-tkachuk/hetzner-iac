@@ -68,7 +68,12 @@ import (
 // address for K3s — so the tier publishes it instead of 10-node-platform
 // assuming Talos. talosconfig stays in the contract and is empty on K3s,
 // because the contract is total.
-const ContractVersion = 5
+//
+// v6 added k3sVersion, for K3s upgrades. 10-node-platform writes the
+// system-upgrade-controller Plans that roll nodes to a release, and the
+// topology is where the release is declared: a second copy in the layer's
+// config is a second answer to "which K3s runs here". Empty on Talos.
+const ContractVersion = 6
 
 // Output names exported by the cluster tier. Renaming one is a breaking change
 // to every layer, which is why they are constants rather than literals.
@@ -94,6 +99,7 @@ const (
 	OutputDistribution      = "distribution"
 	OutputAPIServiceHost    = "apiServiceHost"
 	OutputAPIServicePort    = "apiServicePort"
+	OutputK3sVersion        = "k3sVersion"
 )
 
 // ProbeLocation is the Hetzner location every test fixture and every render
@@ -156,6 +162,7 @@ var Declared = []string{
 	OutputDistribution,
 	OutputAPIServiceHost,
 	OutputAPIServicePort,
+	OutputK3sVersion,
 }
 
 // Cluster is the resolved view of the cluster tier's outputs.
@@ -225,6 +232,11 @@ type Cluster struct {
 	APIServiceHost pulumi.StringOutput
 	APIServicePort pulumi.IntOutput
 
+	// K3sVersion is the K3s release the topology declares, e.g.
+	// v1.37.1+k3s1, and empty on Talos. The node-platform layer rolls every
+	// node to it through system-upgrade-controller.
+	K3sVersion pulumi.StringOutput
+
 	// ContractCheck resolves to the producer's contract version, or fails with
 	// the command that republishes it.
 	//
@@ -239,6 +251,37 @@ type Cluster struct {
 	// internal/pkg/layer exports it, which is what makes the engine await it: an output
 	// nothing consumes is never resolved, so the error would never surface.
 	ContractCheck pulumi.IntOutput
+
+	// stack is kept for K3sRelease, the one value a layer must know before it
+	// decides which resources exist.
+	stack *pulumi.StackReference
+}
+
+// K3sRelease is K3sVersion read now rather than as an output, and empty on
+// Talos.
+//
+// A layer can only decline a component from a plain value: an output decides
+// what a resource contains, never whether it is declared. 10-node-platform
+// installs system-upgrade-controller and its Plans on K3s alone, so it needs
+// the answer while the program is still declaring resources. The stack
+// reference resolves during preview too, so the plan shows the decision.
+//
+// A producer older than v6 has no such output, which reads as empty here —
+// and ContractCheck fails that run anyway.
+func (c *Cluster) K3sRelease() (string, error) {
+	details, err := c.stack.GetOutputDetails(OutputK3sVersion)
+	if err != nil {
+		return "", fmt.Errorf("stack reference output %q: %w", OutputK3sVersion, err)
+	}
+
+	switch value := details.Value.(type) {
+	case nil:
+		return "", nil
+	case string:
+		return value, nil
+	default:
+		return "", fmt.Errorf("stack reference output %q: expected a string, got %T", OutputK3sVersion, value)
+	}
 }
 
 // Resolve reads the cluster tier's outputs from another stack.
@@ -281,6 +324,9 @@ func Resolve(ctx *pulumi.Context, ref string) (*Cluster, error) {
 		Distribution:      stack.GetStringOutput(pulumi.String(OutputDistribution)),
 		APIServiceHost:    stack.GetStringOutput(pulumi.String(OutputAPIServiceHost)),
 		APIServicePort:    stack.GetIntOutput(pulumi.String(OutputAPIServicePort)),
+		K3sVersion:        stack.GetStringOutput(pulumi.String(OutputK3sVersion)),
+
+		stack: stack,
 	}, nil
 }
 

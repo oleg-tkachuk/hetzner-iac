@@ -132,6 +132,7 @@ func TestExports_CarryTheValueEachNamePromises(t *testing.T) {
 		clusterref.OutputDistribution:      clusterspec.DistributionTalos,
 		clusterref.OutputAPIServiceHost:    clusterspec.KubePrismHost,
 		clusterref.OutputAPIServicePort:    clusterspec.KubePrismPort,
+		clusterref.OutputK3sVersion:        "",
 	} {
 		require.Contains(t, published, name)
 		assert.Equal(t, want, resolve(t, published[name]), "%s carries another output's value", name)

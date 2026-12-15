@@ -334,6 +334,7 @@ func (m stackMocks) outputs() resource.PropertyMap {
 		resource.PropertyKey(clusterref.OutputDistribution):      resource.NewStringProperty("talos"),
 		resource.PropertyKey(clusterref.OutputAPIServiceHost):    resource.NewStringProperty("localhost"),
 		resource.PropertyKey(clusterref.OutputAPIServicePort):    resource.NewNumberProperty(7445),
+		resource.PropertyKey(clusterref.OutputK3sVersion):        resource.NewStringProperty(""),
 		resource.PropertyKey(clusterref.OutputRoutingMode):       resource.NewStringProperty(clusterspec.RoutingModeNative),
 	}
 }
