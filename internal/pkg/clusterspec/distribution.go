@@ -36,7 +36,7 @@ const K3sClusterResourceType = Name + ":cluster:K3sCluster"
 
 // DefaultK3sImage is the stock Hetzner image a K3s node boots. K3s installs on
 // a general-purpose OS through cloud-init, so there is nothing to bake.
-const DefaultK3sImage = "ubuntu-24.04"
+const DefaultK3sImage = "debian-13"
 
 // K3sSpec pins the K3s release and what it runs on.
 type K3sSpec struct {
@@ -45,7 +45,7 @@ type K3sSpec struct {
 	Version string `json:"version"`
 	// Architecture is x86 or arm, as for Talos: it picks the server types.
 	Architecture string `json:"architecture,omitempty"`
-	// Image is the Hetzner OS image the nodes boot. Default ubuntu-24.04.
+	// Image is the Hetzner OS image the nodes boot. Default debian-13.
 	Image string `json:"image,omitempty"`
 }
 

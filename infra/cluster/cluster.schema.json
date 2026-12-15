@@ -181,7 +181,7 @@
         },
         "image": {
           "type": "string",
-          "description": "The Hetzner OS image the nodes boot. Default ubuntu-24.04: K3s installs through cloud-init, so nothing is baked."
+          "description": "The Hetzner OS image the nodes boot. Default debian-13: K3s installs through cloud-init, so nothing is baked."
         }
       }
     },
