@@ -28,7 +28,7 @@ place of `talos`:
 |-------|-----|
 | `k3s.version` | the K3s release, e.g. `v1.37.1+k3s1`; it fixes `kubernetes.version`, which may only repeat it |
 | `k3s.architecture` | `x86` or `arm`, which picks the default server types |
-| `k3s.image` | the Hetzner OS image; default `ubuntu-24.04` |
+| `k3s.image` | the Hetzner OS image; default `debian-13` |
 
 `network.publicIPv4` must stay on: a node downloads its release at first boot
 and has no other route out.
