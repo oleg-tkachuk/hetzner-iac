@@ -7,6 +7,7 @@ import (
 
 	"github.com/pulumi/pulumi/sdk/v3/go/common/resource"
 	"github.com/pulumi/pulumi/sdk/v3/go/pulumi"
+	"github.com/pulumi/pulumi/sdk/v3/go/pulumi/internals"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"k8s.io/client-go/tools/clientcmd"
@@ -46,11 +47,12 @@ func runK3sCluster(t *testing.T, topology *clusterspec.Topology) (*recorder, str
 			return err
 		}
 
-		cluster.Kubeconfig.ApplyT(func(value string) string {
-			kubeconfig = value
+		resolved, awaitErr := internals.UnsafeAwaitOutput(ctx.Context(), cluster.Kubeconfig)
+		if awaitErr != nil {
+			return awaitErr
+		}
 
-			return value
-		})
+		kubeconfig, _ = resolved.Value.(string)
 
 		return nil
 	}, pulumi.WithMocks("hetzner-iac", "test", rec))
