@@ -78,8 +78,8 @@ func program(ctx *pulumi.Context) error {
 		return err
 	}
 
-	if err := topology.ExpectDistribution(clusterspec.DistributionTalos); err != nil {
-		return err
+	if distErr := topology.ExpectDistribution(clusterspec.DistributionTalos); distErr != nil {
+		return distErr
 	}
 
 	// Nothing shaping the cluster comes from `pulumi config` any more. The

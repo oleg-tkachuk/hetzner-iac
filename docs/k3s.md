@@ -1,0 +1,59 @@
+# K3s
+
+A K3s cluster on the same Hetzner foundation as the Talos one:
+[infra/cluster-k3s](../infra/cluster-k3s) builds it, and every layer under
+`layers/` runs on it unchanged. Why it is a second tier rather than a second
+repository is [ADR-0008](adr/0008-k3s-cluster-tier.md).
+
+## Bring-up
+
+```bash
+cp infra/cluster-k3s/cluster.example.yaml infra/cluster-k3s/cluster.dev.yaml   # edit adminCIDRs
+task cluster-k3s:token stack=dev          # the Hetzner token, encrypted
+task cluster-k3s:secrets stack=dev        # the cluster's CAs, once — back them up
+task cluster-k3s:apply stack=dev
+task cluster-k3s:kubeconfig stack=dev
+```
+
+Then point each layer's `clusterStackRef` at `<org>/hetzner-cluster-k3s/dev`
+and apply the layers as for Talos. K3s installs on first boot, so the API
+answers a few minutes after the apply returns.
+
+## The topology
+
+The same file as for Talos, with `distribution: k3s` and a `k3s` block in
+place of `talos`:
+
+| Field | Is |
+|-------|-----|
+| `k3s.version` | the K3s release, e.g. `v1.37.1+k3s1`; it fixes `kubernetes.version`, which may only repeat it |
+| `k3s.architecture` | `x86` or `arm`, which picks the default server types |
+| `k3s.image` | the Hetzner OS image; default `ubuntu-24.04` |
+
+`network.publicIPv4` must stay on: a node downloads its release at first boot
+and has no other route out.
+
+## What differs from Talos
+
+| | Talos | K3s |
+|-|-------|-----|
+| Node image | a snapshot baked by `cluster:image:bake` | a stock image, configured by cloud-init |
+| Root of trust | a secrets bundle in Pulumi state | a CA bundle in stack config (`k3sSecrets`) |
+| Cilium reaches the API at | KubePrism, `localhost:7445` | the API load balancer, or the only server, on 6443 |
+| Firewall | 6443 and 50000 from `adminCIDRs` | 6443 only |
+| Disabled in the distribution | kube-proxy | kube-proxy, flannel, Traefik, servicelb, local-storage, metrics-server, the cloud controller |
+
+Not built yet: upgrades, etcd snapshots, and replacing the first
+control-plane node of a running multi-node cluster — its user data forms a
+new cluster. A configuration change reaches a node only when it is replaced:
+user data changes are ignored once the server exists.
+
+The admin certificate in the kubeconfig is valid for a year. Renew it with
+the same CAs:
+
+```bash
+pulumi -C infra/cluster-k3s -s dev config get k3sSecrets \
+  | go run ./tools/k3ssecrets renew-admin \
+  | pulumi -C infra/cluster-k3s -s dev config set --secret k3sSecrets
+task cluster-k3s:apply stack=dev
+```

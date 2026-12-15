@@ -53,8 +53,8 @@ func program(ctx *pulumi.Context) error {
 		return err
 	}
 
-	if err := topology.ExpectDistribution(clusterspec.DistributionK3s); err != nil {
-		return err
+	if distErr := topology.ExpectDistribution(clusterspec.DistributionK3s); distErr != nil {
+		return distErr
 	}
 
 	secrets, err := k3sSecrets(ctx)

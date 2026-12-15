@@ -41,7 +41,8 @@ func run(args []string, in io.Reader, out io.Writer, terminal bool, now time.Tim
 			return refuse()
 		}
 
-		bundle, err = clusterspec.GenerateK3sSecrets(args[1], now)
+		cluster := args[len(args)-1]
+		bundle, err = clusterspec.GenerateK3sSecrets(cluster, now)
 	case args[0] == "renew-admin" && len(args) == 1:
 		if terminal {
 			return refuse()

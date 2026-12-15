@@ -57,6 +57,7 @@ var Paths = []string{
 	"tasks/backup.task.yaml",
 	"tasks/charts.task.yaml",
 	"tasks/cluster.task.yaml",
+	"tasks/cluster-k3s.task.yaml",
 	"tasks/platform.task.yaml",
 	"tasks/policy.task.yaml",
 }

@@ -324,19 +324,10 @@ type violation struct {
 func clusterTierViolations(resources []policyx.AnalyzerResource) []violation {
 	var (
 		out     []violation
-		servers int
 		bundles int
-		k3s     bool
 	)
 
-	for _, res := range resources {
-		switch res.Type {
-		case typeHcloudServer:
-			servers++
-		case clusterspec.K3sClusterResourceType:
-			k3s = true
-		}
-	}
+	servers, k3s := tierShape(resources)
 
 	if servers == 0 {
 		return nil
@@ -344,15 +335,8 @@ func clusterTierViolations(resources []policyx.AnalyzerResource) []violation {
 
 	for _, res := range resources {
 		switch {
-		case k3s && res.Type == typeRandomPassword && !res.Options.Protect:
-			// The K3s join token: every node presents it and it encrypts the
-			// bootstrap data in etcd, so a regenerated one locks out every
-			// node that joins afterwards.
-			out = append(out, violation{
-				"the K3s join token is not protected. It encrypts the cluster's bootstrap data, " +
-					"and a regenerated one admits no new node.",
-				res.URN,
-			})
+		case k3s && res.Type == typeRandomPassword:
+			out = append(out, k3sTokenViolations(res)...)
 		case res.Type == talossecrets.SecretsResourceType:
 			bundles++
 
@@ -388,6 +372,35 @@ func clusterTierViolations(resources []policyx.AnalyzerResource) []violation {
 	}
 
 	return out
+}
+
+// tierShape counts the servers in a stack and says whether it is a K3s tier.
+func tierShape(resources []policyx.AnalyzerResource) (servers int, k3s bool) {
+	for _, res := range resources {
+		switch res.Type {
+		case typeHcloudServer:
+			servers++
+		case clusterspec.K3sClusterResourceType:
+			k3s = true
+		}
+	}
+
+	return servers, k3s
+}
+
+// k3sTokenViolations checks the K3s join token: every node presents it and it
+// encrypts the bootstrap data in etcd, so a regenerated one admits no node
+// that joins afterwards.
+func k3sTokenViolations(res policyx.AnalyzerResource) []violation {
+	if res.Options.Protect {
+		return nil
+	}
+
+	return []violation{{
+		"the K3s join token is not protected. It encrypts the cluster's bootstrap data, " +
+			"and a regenerated one admits no new node.",
+		res.URN,
+	}}
 }
 
 // isControlPlane reads the role label the cluster tier puts on every server.
