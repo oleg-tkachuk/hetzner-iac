@@ -14,3 +14,4 @@ current state and are the starting point for whatever changes it.
 | [0006](0006-volume-backup.md) | Backing up volume data is the platform user's responsibility | Accepted |
 | [0007](0007-backup-project.md) | The backup destination lives in a Hetzner project of its own | Accepted |
 | [0008](0008-k3s-cluster-tier.md) | K3s is a second cluster tier, behind the same contract | Accepted |
+| [0009](0009-k3s-secret-delivery.md) | K3s secrets reach a node through a one-shot fetch, not user data | Proposed |
