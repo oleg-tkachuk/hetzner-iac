@@ -54,6 +54,7 @@ func current() stackMocks {
 		resource.PropertyKey(clusterref.OutputDistribution):      resource.NewStringProperty("talos"),
 		resource.PropertyKey(clusterref.OutputAPIServiceHost):    resource.NewStringProperty("localhost"),
 		resource.PropertyKey(clusterref.OutputAPIServicePort):    resource.NewNumberProperty(7445),
+		resource.PropertyKey(clusterref.OutputK3sVersion):        resource.NewStringProperty(""),
 	}}
 }
 
@@ -291,6 +292,7 @@ func TestOutputNames_AreStable(t *testing.T) {
 	assert.Equal(t, "distribution", clusterref.OutputDistribution)
 	assert.Equal(t, "apiServiceHost", clusterref.OutputAPIServiceHost)
 	assert.Equal(t, "apiServicePort", clusterref.OutputAPIServicePort)
+	assert.Equal(t, "k3sVersion", clusterref.OutputK3sVersion)
 }
 
 // TestOutputNames_ArePinnedWithoutException catches the way the list above
@@ -355,4 +357,33 @@ func TestDeclared_ListsEveryOutputConstant(t *testing.T) {
 
 	assert.Equal(t, constants, len(clusterref.Declared),
 		"%d Output constants but %d in Declared", constants, len(clusterref.Declared))
+}
+
+func TestK3sRelease_ReadsTheReleaseWhileResourcesAreDeclared(t *testing.T) {
+	t.Parallel()
+
+	k3s := current()
+	k3s.outputs[resource.PropertyKey(clusterref.OutputK3sVersion)] = resource.NewStringProperty("v1.37.1+k3s1")
+
+	for name, tc := range map[string]struct {
+		mocks stackMocks
+		want  string
+	}{
+		"k3s":   {mocks: k3s, want: "v1.37.1+k3s1"},
+		"talos": {mocks: current(), want: ""},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			var got string
+
+			require.NoError(t, resolveErr(t, tc.mocks, func(_ *pulumi.Context, cluster *clusterref.Cluster) error {
+				release, err := cluster.K3sRelease()
+				got = release
+
+				return err
+			}))
+			assert.Equal(t, tc.want, got)
+		})
+	}
 }

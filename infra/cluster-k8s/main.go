@@ -236,6 +236,9 @@ func exports(topology *clusterspec.Topology, cluster *hetzner.Cluster, token pul
 		clusterref.OutputDistribution:   pulumi.String(clusterspec.DistributionTalos),
 		clusterref.OutputAPIServiceHost: pulumi.String(clusterspec.KubePrismHost),
 		clusterref.OutputAPIServicePort: pulumi.Int(clusterspec.KubePrismPort),
+
+		// Talos nodes are upgraded through talosctl, not a K3s Plan.
+		clusterref.OutputK3sVersion: pulumi.String(""),
 	}
 }
 

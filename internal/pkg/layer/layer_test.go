@@ -61,6 +61,7 @@ func (m *mocks) NewResource(args pulumi.MockResourceArgs) (string, resource.Prop
 				resource.PropertyKey(clusterref.OutputDistribution):      resource.NewStringProperty("talos"),
 				resource.PropertyKey(clusterref.OutputAPIServiceHost):    resource.NewStringProperty("localhost"),
 				resource.PropertyKey(clusterref.OutputAPIServicePort):    resource.NewNumberProperty(7445),
+				resource.PropertyKey(clusterref.OutputK3sVersion):        resource.NewStringProperty(""),
 			}),
 		}, nil
 	}
