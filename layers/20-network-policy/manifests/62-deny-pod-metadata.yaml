@@ -1,0 +1,66 @@
+# No pod reads the Hetzner metadata service, except the one that has to.
+#
+# The metadata service hands out the server's user data to anything that
+# asks from the node, and on K3s that user data is the node's whole
+# configuration: the join token on every node, the CA keys on the first
+# control-plane node. A pod that can reach 169.254.169.254 can read it.
+#
+# 61-allow-hcloud-metadata.yaml and the default deny already close it, but
+# only once the deny is enabled, and any later allow wide enough to reach
+# `world` would reopen it. An egressDeny wins over every allow in Cilium, so
+# this holds whatever the other files permit, and with enableDefaultDeny off
+# it takes nothing else away. That is why it is applied with the allows
+# rather than behind the deny's switch.
+#
+# Two documents because a selector cannot say "everything except the CSI
+# node plugin": its expressions are ANDed, so excluding one name and one
+# component in the same selector would exclude every pod with either. The
+# node plugin is the only pod that reads the service (see 61-), and it is
+# left out of both; a deny that selected it would win over that allow and
+# the plugin would exit at start.
+#
+# Host-network pods — the Cilium agent, and the cloud controller manager
+# where its chart runs it on the host network — are not endpoints a selector
+# picks, so this does not reach them. They run as the node, and the node
+# reads its own metadata.
+apiVersion: cilium.io/v2
+kind: CiliumClusterwideNetworkPolicy
+metadata:
+  name: deny-pod-metadata
+spec:
+  description: pods may not reach the Hetzner metadata service and the user data it serves
+  endpointSelector:
+    matchExpressions:
+      - key: k8s:app.kubernetes.io/name
+        operator: NotIn
+        values:
+          - hcloud-csi
+  enableDefaultDeny:
+    ingress: false
+    egress: false
+  egressDeny:
+    - toCIDR:
+        - 169.254.169.254/32
+---
+apiVersion: cilium.io/v2
+kind: CiliumClusterwideNetworkPolicy
+metadata:
+  name: deny-pod-metadata-hcloud-csi
+spec:
+  description: the CSI controller may not reach the Hetzner metadata service; only the node plugin reads it
+  endpointSelector:
+    matchExpressions:
+      - key: k8s:app.kubernetes.io/name
+        operator: In
+        values:
+          - hcloud-csi
+      - key: k8s:app.kubernetes.io/component
+        operator: NotIn
+        values:
+          - node
+  enableDefaultDeny:
+    ingress: false
+    egress: false
+  egressDeny:
+    - toCIDR:
+        - 169.254.169.254/32
