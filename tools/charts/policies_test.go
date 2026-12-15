@@ -51,6 +51,40 @@ func TestUnmatchedSelectors_LooksForEachAlternative(t *testing.T) {
 	assert.Empty(t, unmatchedSelectors([]namedSelector{{"x", selector}}, []renderedPod{ccm, csi}))
 }
 
+// A NotIn leaves one pod out, and that pod is held too: renamed, it would be
+// selected again, which for a deny is the pod the exception was written for.
+func TestUnmatchedSelectors_HoldsThePodANotInLeavesOut(t *testing.T) {
+	t.Parallel()
+
+	name := ciliumLabelPrefix + "app.kubernetes.io/name"
+	component := ciliumLabelPrefix + "app.kubernetes.io/component"
+	selector := metav1.LabelSelector{
+		MatchLabels: map[string]string{name: "hcloud-csi"},
+		MatchExpressions: []metav1.LabelSelectorRequirement{
+			{Key: component, Operator: selectorNotIn, Values: []string{"node"}},
+		},
+	}
+
+	controller := renderedPod{namespace: "kube-system", labels: map[string]string{
+		"app.kubernetes.io/name": "hcloud-csi", "app.kubernetes.io/component": "controller",
+	}}
+	node := renderedPod{namespace: "kube-system", labels: map[string]string{
+		"app.kubernetes.io/name": "hcloud-csi", "app.kubernetes.io/component": "node",
+	}}
+
+	assert.True(t, matches(selector, controller))
+	assert.False(t, matches(selector, node), "NotIn selected the pod it names")
+
+	assert.Empty(t, unmatchedSelectors([]namedSelector{{"x", selector}}, []renderedPod{controller, node}))
+
+	problems := unmatchedSelectors([]namedSelector{{"x", selector}}, []renderedPod{controller})
+	require.Len(t, problems, 1)
+	assert.Contains(t, problems[0], "leaves out")
+
+	assert.Len(t, unmatchedSelectors([]namedSelector{{"x", selector}}, []renderedPod{node}), 1,
+		"a selector whose NotIn leaves nothing selected passed")
+}
+
 func TestUnmatchedSelectors_SkipsWhatNamesNoPod(t *testing.T) {
 	t.Parallel()
 
