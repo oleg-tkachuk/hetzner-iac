@@ -237,7 +237,7 @@ func TestResult(t *testing.T) {
 func TestRun_RefusesMissingArguments(t *testing.T) {
 	t.Parallel()
 
-	require.ErrorIs(t, run("", []string{"infra/cluster"}, deps{}), errNoStack)
+	require.ErrorIs(t, run("", []string{"infra/cluster-k8s"}, deps{}), errNoStack)
 	require.ErrorIs(t, run(stack, nil, deps{}), errNoProjects)
 }
 

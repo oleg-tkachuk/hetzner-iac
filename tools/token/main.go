@@ -41,7 +41,7 @@ func run(args []string, terminal bool) error {
 		return fmt.Errorf("usage: token <stack>\n\n" +
 			"Every task here takes a stack and there is no default:\n\n" +
 			"    task <task> stack=dev\n\n" +
-			"The stack names both the Pulumi stack and infra/cluster/cluster.<stack>.yaml")
+			"The stack names both the Pulumi stack and infra/cluster-k8s/cluster.<stack>.yaml")
 	}
 
 	// Refused before the token is even resolved. It is a key to the whole

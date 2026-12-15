@@ -131,7 +131,7 @@ func TestTalosctlCalls_NameAnEndpointWithEveryNode(t *testing.T) {
 // TestStateExport_CoversEveryStackAndTellsAbsenceFromFailure holds the three
 // ways cluster:state:export reported a complete copy that was not one.
 //
-//   - It walked infra/cluster and the layers by hand, and infra/backup — the
+//   - It walked infra/cluster-k8s and the layers by hand, and infra/backup — the
 //     one tier whose state holds a generated secret nothing else has, the
 //     restic key — was never in the list.
 //   - Every failed export was sent to /dev/null and reported as "has no
@@ -153,7 +153,7 @@ func TestStateExport_CoversEveryStackAndTellsAbsenceFromFailure(t *testing.T) {
 			"state:export does not walk %s, so a project added there is never exported", list)
 	}
 
-	assert.NotContains(t, body, "infra/cluster ",
+	assert.NotContains(t, body, "infra/cluster-k8s ",
 		"state:export names a tier by hand beside TIERS — the list it used to keep, and missed a tier in")
 	assert.NotContains(t, body, "2>/dev/null",
 		"state:export discards an error, which is how a failed export read as an absent stack")

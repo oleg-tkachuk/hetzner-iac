@@ -7,7 +7,7 @@
 //
 // Bring-up:
 //
-//	cd infra/cluster
+//	cd infra/cluster-k8s
 //	cp cluster.example.yaml cluster.dev.yaml   # then edit adminCIDRs
 //	pulumi stack init dev
 //	pulumi config set --secret hcloud:token <token>

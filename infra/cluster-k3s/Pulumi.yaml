@@ -4,9 +4,9 @@ requiredPulumiVersion: ">=3.256.0"
 runtime:
   name: go
   options:
-    # A stable path, for the reason infra/cluster/Pulumi.yaml gives.
+    # A stable path, for the reason infra/cluster-k8s/Pulumi.yaml gives.
     buildTarget: ../../.cache/pulumi-bin/hetzner-cluster-k3s
-# The K3s counterpart of infra/cluster: the same network, firewall, API load
+# The K3s counterpart of infra/cluster-k8s: the same network, firewall, API load
 # balancer and ingress addresses, with nodes that boot a stock image and
 # install K3s through cloud-init. It exports the same contract, so every layer
 # under layers/ runs on it unchanged — point clusterStackRef at this project.
@@ -14,7 +14,7 @@ description: |
   Hetzner Cloud K3s cluster tier: private network, perimeter firewall, K3s
   control plane and worker pools.
 
-# The same backend as infra/cluster: see the comments there.
+# The same backend as infra/cluster-k8s: see the comments there.
 backend:
   url: https://api.pulumi.com
 

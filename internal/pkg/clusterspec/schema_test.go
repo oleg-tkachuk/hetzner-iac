@@ -18,7 +18,7 @@ import (
 )
 
 // schemaPath is the JSON Schema editors validate the topology against.
-const schemaPath = "../../../infra/cluster/cluster.schema.json"
+const schemaPath = "../../../infra/cluster-k8s/cluster.schema.json"
 
 // node is the part of a JSON Schema this test walks.
 type node struct {
@@ -154,7 +154,7 @@ func TestSchema_MatchesTheCommittedTopology(t *testing.T) {
 	compiled, err := jsonschema.NewCompiler().Compile(schemaPath)
 	require.NoError(t, err, schemaPath)
 
-	paths, err := filepath.Glob(filepath.Join("..", "..", "..", "infra", "cluster", "cluster.*.yaml"))
+	paths, err := filepath.Glob(filepath.Join("..", "..", "..", "infra", "cluster-k8s", "cluster.*.yaml"))
 	require.NoError(t, err)
 	require.NotEmpty(t, paths, "no committed topology to check the schema against")
 

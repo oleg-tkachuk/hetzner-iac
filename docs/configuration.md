@@ -4,7 +4,7 @@ Three places hold the configuration of a DEPLOYMENT:
 
 | Where | Holds |
 |-------|-------|
-| `infra/cluster/cluster.<stack>.yaml` | everything that shapes a cluster; not committed |
+| `infra/cluster-k8s/cluster.<stack>.yaml` | everything that shapes a cluster; not committed |
 | Pulumi stack config | the Hetzner token, and what each layer deploys |
 | `internal/pkg/charts` | every chart version |
 
@@ -16,10 +16,10 @@ Read this to find the file; read the sections below for what its fields mean.
 
 | File | Configures |
 |------|------------|
-| `infra/cluster/cluster.<stack>.yaml` | the cluster: size, locations, versions, addressing, encryption. Not committed — start from [cluster.example.yaml](../infra/cluster/cluster.example.yaml) |
-| [cluster.schema.json](../infra/cluster/cluster.schema.json) | what a topology may say, checked in the editor as it is typed |
+| `infra/cluster-k8s/cluster.<stack>.yaml` | the cluster: size, locations, versions, addressing, encryption. Not committed — start from [cluster.example.yaml](../infra/cluster-k8s/cluster.example.yaml) |
+| [cluster.schema.json](../infra/cluster-k8s/cluster.schema.json) | what a topology may say, checked in the editor as it is typed |
 | `Pulumi.<stack>.yaml` in each project | that stack's own config: the Hetzner token, the reference to the cluster, per-layer switches. Not committed |
-| `Pulumi.yaml` in each project | the project itself — its name, runtime and the config keys it accepts ([cluster](../infra/cluster/Pulumi.yaml), [backup](../infra/backup/Pulumi.yaml), and one per layer) |
+| `Pulumi.yaml` in each project | the project itself — its name, runtime and the config keys it accepts ([cluster](../infra/cluster-k8s/Pulumi.yaml), [backup](../infra/backup/Pulumi.yaml), and one per layer) |
 
 **The platform — what the repository decides once for every cluster**
 
@@ -59,11 +59,11 @@ rendered from the templates above. Both configs are cluster-admin.
 ## The topology file
 
 Everything that shapes a cluster lives in
-`infra/cluster/cluster.<stack>.yaml`, validated by `cluster.schema.json` as you
+`infra/cluster-k8s/cluster.<stack>.yaml`, validated by `cluster.schema.json` as you
 type it and by the same Go code the Pulumi program runs when you apply.
 
 It is sparse: anything omitted keeps the default in `internal/pkg/clusterspec`.
-Start from [cluster.example.yaml](../infra/cluster/cluster.example.yaml), which
+Start from [cluster.example.yaml](../infra/cluster-k8s/cluster.example.yaml), which
 carries an RFC 5737 placeholder in `network.adminCIDRs` — replace it with the
 address you will apply from, or Talos configuration cannot be pushed and the
 apply hangs with the port filtered.
@@ -86,7 +86,7 @@ provider's range, which admits everyone else on it —
 [operations.md](operations.md#from-a-machine-the-firewall-does-not-know) has
 that trade-off and the way back in when the list is wrong.
 
-Never commit it. `infra/cluster/cluster.*.yaml` is ignored except the example,
+Never commit it. `infra/cluster-k8s/cluster.*.yaml` is ignored except the example,
 and `TestTrackedFiles_NameNoRealAddressOfTheirOwn` fails CI on a real address
 in any tracked file. A change reaches Hetzner through `task cluster:apply`,
 which updates the firewall in place.
@@ -206,7 +206,7 @@ keeping is three separate changes, not one switch:
 
 | Change | Where | What it buys | What it costs |
 |---|---|---|---|
-| A worker pool | `workerPools` in the topology; the commented block in [cluster.example.yaml](../infra/cluster/cluster.example.yaml) | the control-plane taint comes back, so workloads leave the nodes running etcd and kube-apiserver | the pool's servers |
+| A worker pool | `workerPools` in the topology; the commented block in [cluster.example.yaml](../infra/cluster-k8s/cluster.example.yaml) | the control-plane taint comes back, so workloads leave the nodes running etcd and kube-apiserver | the pool's servers |
 | The default deny | `network-policy:enabled: true` on `20-network-policy` | a pod reaches only what a policy names | every flow named first — read `task cluster:hubble` before turning it on ([networking.md](networking.md#the-default-deny-is-opt-in)) |
 | An off-site recovery point | a Hetzner project of its own and `task backup:token`, then `task backup:apply`, `task cluster:etcd:upload` and `task cluster:recovery-kit` | the cluster can be rebuilt after losing its nodes or its state backend, and a compromised cluster cannot delete the backup ([ADR-0007](adr/0007-backup-project.md)) | a Storage Box, and a snapshot taken by hand ([recovery.md](recovery.md#the-three-parts-of-a-backup)) |
 
@@ -224,7 +224,7 @@ Three things are the same in every shape, so none of them is on that list:
 
 | Key | Where | Meaning |
 |-----|-------|---------|
-| `hcloud:token` | [`infra/cluster`](../infra/cluster) | Hetzner API token (secret); `cluster:image:bake` decrypts it from here too |
+| `hcloud:token` | [`infra/cluster-k8s`](../infra/cluster-k8s) | Hetzner API token (secret); `cluster:image:bake` decrypts it from here too |
 | `<layer>:clusterStackRef` | every [layer](../layers) | `<org>/hetzner-cluster/<stack>`; written by `platform:init` |
 | `node-platform:hcloudToken` | [`10-node-platform`](../layers/10-node-platform) | optional; overrides the token the cluster stack exports (secret) |
 | `node-platform:cni` | [`10-node-platform`](../layers/10-node-platform) | which CNI to install; empty means `cilium`, the only one implemented |

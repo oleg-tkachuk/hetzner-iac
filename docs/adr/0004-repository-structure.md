@@ -17,7 +17,7 @@ remembering are the ones that fail at 03:00.
 directory.**
 
 ```
-infra/cluster/          the cluster tier — the network, the servers and the
+infra/cluster-k8s/          the cluster tier — the network, the servers and the
                         cluster's own secrets. Project `hetzner-cluster`
 infra/backup/           the backup tier — the Storage Box etcd snapshots are
                         uploaded to. Project `backup`
@@ -47,7 +47,7 @@ which a new project is, is in [design.md](../design.md#what-decides-a-layer-boun
 and `internal/ci/tiers_test.go` holds the half of it a test can hold.
 
 **Everything that shapes a cluster is in one file per environment**,
-`infra/cluster/cluster.<stack>.yaml`, validated by a schema as it is typed and
+`infra/cluster-k8s/cluster.<stack>.yaml`, validated by a schema as it is typed and
 by the same Go code the program runs when it applies. Environments are not
 required to be identical: one control-plane node in a scratch stack and three
 in production is a different value in that file, not a different code path.

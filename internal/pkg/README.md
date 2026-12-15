@@ -1,7 +1,7 @@
 # pkg
 
 The implementation: the Pulumi components, contracts and data every program
-under [layers/](../../layers), [infra/cluster/](../../infra/cluster) and
+under [layers/](../../layers), [infra/cluster-k8s/](../../infra/cluster-k8s) and
 [tools/](../../tools) is built from.
 
 | Package | Holds |

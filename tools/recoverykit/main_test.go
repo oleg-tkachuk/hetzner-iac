@@ -127,7 +127,7 @@ func TestRun_RefusesTheWrongArgumentCount(t *testing.T) {
 // stop being a taint rather than a silenced warning.
 //
 // The failure it prevents is a misreading, not an exploit: a name carrying a
-// separator looks for a topology somewhere other than infra/cluster, misses,
+// separator looks for a topology somewhere other than infra/cluster-k8s, misses,
 // and is reported as a missing file — which reads as "this stack was never
 // created" for a name that was simply typed wrong.
 func TestRun_RefusesAStackNameThatIsAPath(t *testing.T) {

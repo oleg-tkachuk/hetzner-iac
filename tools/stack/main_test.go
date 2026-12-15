@@ -217,13 +217,13 @@ func TestRun_ListTakesOneArgument(t *testing.T) {
 
 	for name, args := range map[string][]string{
 		"no directory": {"list"},
-		"too many":     {"list", "infra/cluster", "dev"},
+		"too many":     {"list", "infra/cluster-k8s", "dev"},
 		"none":         {},
 		// exists, ensure and ref moved to pulumi-kit. Naming one here must
 		// fail rather than be silently ignored, or a taskfile left on the old
 		// spelling would look like it ran.
-		"ensure": {"ensure", "infra/cluster", "dev"},
-		"ref":    {"ref", "infra/cluster", "dev"},
+		"ensure": {"ensure", "infra/cluster-k8s", "dev"},
+		"ref":    {"ref", "infra/cluster-k8s", "dev"},
 	} {
 		err := run(context.Background(), args, deps{})
 

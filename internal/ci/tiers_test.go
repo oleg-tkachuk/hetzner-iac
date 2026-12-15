@@ -32,7 +32,7 @@ var hetznerProviders = map[string]string{
 // writesToHetzner are the projects allowed to make that call, and the reason
 // each one is.
 //
-// `infra/cluster` is deliberately absent, and the absence is the sharper half
+// `infra/cluster-k8s` is deliberately absent, and the absence is the sharper half
 // of the invariant. It never builds a provider: the token is declared in its
 // own `Pulumi.yaml` as `hcloud:token`, so it uses the DEFAULT hcloud provider.
 // It is the source. Everything else in this list is a RECEIVER — a project
@@ -87,7 +87,7 @@ func TestOnlyTheClusterTierIsConfiguredWithTheToken(t *testing.T) {
 		}
 	}
 
-	assert.Equal(t, []string{"infra/cluster", "infra/cluster-k3s"}, configured,
+	assert.Equal(t, []string{"infra/cluster-k3s", "infra/cluster-k8s"}, configured,
 		"exactly one project may declare %s. A second one is a second place a credential is "+
 			"configured, and destroying the cluster tier would no longer take the only "+
 			"configured copy", TokenConfigKey)

@@ -26,7 +26,7 @@ layers, so a typo is caught before anything runs:
       (allowed values : [all 10-node-platform 20-network-policy 30-cluster-services 40-ingress 50-gitops])
 
 `task platform:init` needs no reference: it reads the cluster tier's stack name
-from `infra/cluster` and writes that into every layer. `ref=` overrides it, for
+from `infra/cluster-k8s` and writes that into every layer. `ref=` overrides it, for
 a cluster in another organization or one shared by several layer stacks.
 
 Every task that runs `pulumi up` or `pulumi destroy` asks before it does,

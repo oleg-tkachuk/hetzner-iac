@@ -12,7 +12,7 @@ everything above it; destroying a layer takes only its own namespaces.
 
 ```mermaid
 flowchart TB
-    subgraph hetzner ["Hetzner Cloud project — infra/cluster, plus one layer that owns one resource"]
+    subgraph hetzner ["Hetzner Cloud project — infra/cluster-k8s, plus one layer that owns one resource"]
         direction TB
         net["<b>private network</b><br/>+ subnet"]
         fw{{"<b>firewall</b>"}}
@@ -106,7 +106,7 @@ which Talos puts on every control-plane node.
 
 So the seam is narrower than "only the cluster tier touches Hetzner". What it
 actually holds is that **the cluster's token lives in one stack's config** —
-`infra/cluster`'s — and reaches another project only as a secret output of that
+`infra/cluster-k8s`'s — and reaches another project only as a secret output of that
 stack, and that the backup tier never takes it. The backup tier is configured
 with the one other credential, `backup:hcloudToken`, and refuses it when it can
 see the cluster's servers, because the property that matters is the project,
@@ -227,7 +227,7 @@ constants.
 
 The cluster tier also publishes a few outputs for the operator alone —
 `controlPlaneAddresses`, `talosVersion`, `kubernetesVersion`, `talosImage` —
-declared in `infra/cluster`, not in `internal/pkg/clusterref`. No layer reads
+declared in `infra/cluster-k8s`, not in `internal/pkg/clusterref`. No layer reads
 them, so they stay outside the versioned contract: adding them there would bump
 `ContractVersion` and block every layer until the tier is re-applied. The
 versions are what the topology declares, and `talosImage` is the snapshot a new
@@ -350,10 +350,10 @@ running the `pulumi` binary, and stays small.
 
 ## The cluster is a committed file
 
-`infra/cluster/cluster.<stack>.yaml` describes the topology, so a cluster is
+`infra/cluster-k8s/cluster.<stack>.yaml` describes the topology, so a cluster is
 reviewable in a diff before it exists and reproducible from a clone. The
 template for it is
-[cluster.example.yaml](../infra/cluster/cluster.example.yaml). It is
+[cluster.example.yaml](../infra/cluster-k8s/cluster.example.yaml). It is
 sparse — anything omitted keeps the default in `internal/pkg/clusterspec` — and it is
 validated against the same code the Pulumi program runs, so the check cannot
 drift from the thing it checks.
@@ -377,7 +377,7 @@ scheduled onto a node no CNI has made Ready.
 sequenceDiagram
     autonumber
     actor operator
-    participant tier as infra/cluster
+    participant tier as infra/cluster-k8s
     participant hcloud as Hetzner Cloud
     participant k8s as Kubernetes API
     participant layers as layers/*

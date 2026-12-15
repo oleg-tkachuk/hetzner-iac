@@ -12,7 +12,7 @@ import (
 // One topology schema serves both, because almost all of it — placement,
 // network, control-plane and worker-pool shape — describes Hetzner, not the
 // distribution. What differs is one block (talos or k3s) and the project that
-// reads the file: infra/cluster builds Talos, infra/cluster-k3s builds K3s,
+// reads the file: infra/cluster-k8s builds Talos, infra/cluster-k3s builds K3s,
 // and each refuses the other's topology rather than half-building it.
 const (
 	DistributionTalos = "talos"

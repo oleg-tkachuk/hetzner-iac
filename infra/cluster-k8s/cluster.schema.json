@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://github.com/oleg-tkachuk/hetzner-iac/infra/cluster/cluster.schema.json",
+  "$id": "https://github.com/oleg-tkachuk/hetzner-iac/infra/cluster-k8s/cluster.schema.json",
   "title": "Hetzner cluster topology",
-  "description": "The whole per-environment description of one cluster. Loaded by infra/cluster (Talos) or infra/cluster-k3s (K3s) from cluster.<stack>.yaml. Validation here is for the editor; pkg/hetzner validates the same file at plan time and reports every problem at once, including the ones a schema cannot express.",
+  "description": "The whole per-environment description of one cluster. Loaded by infra/cluster-k8s (Talos) or infra/cluster-k3s (K3s) from cluster.<stack>.yaml. Validation here is for the editor; pkg/hetzner validates the same file at plan time and reports every problem at once, including the ones a schema cannot express.",
   "type": "object",
   "required": [
     "apiVersion",
@@ -128,7 +128,7 @@
         "talos",
         "k3s"
       ],
-      "description": "The Kubernetes distribution. Default talos, built by infra/cluster; k3s is built by infra/cluster-k3s, and each project refuses the other's topology."
+      "description": "The Kubernetes distribution. Default talos, built by infra/cluster-k8s; k3s is built by infra/cluster-k3s, and each project refuses the other's topology."
     },
     "talos": {
       "type": "object",

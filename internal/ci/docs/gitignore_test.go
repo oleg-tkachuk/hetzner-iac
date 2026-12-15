@@ -33,7 +33,7 @@ import (
 // one line. But a bare `go build ./...` still drops a binary named after each
 // main package into the working directory, and those names are the tools/,
 // layers/ and infra/ directory names. Two tools were added without their
-// names, and `infra/cluster` — whose binary is called `cluster` — was never
+// names, and the cluster tier — whose binary was called `cluster` — was never
 // there at all; that one was found by building into a scratch directory and
 // reading what came out, not by review.
 //

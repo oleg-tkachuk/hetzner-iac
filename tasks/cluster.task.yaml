@@ -4,7 +4,7 @@ version: "3"
 silent: true
 
 vars:
-  _CL_DIR: '{{.ROOT}}/infra/cluster'
+  _CL_DIR: '{{.ROOT}}/infra/cluster-k8s'
   _CL_STACK: '{{.stack}}'
 
   # The Talos secrets bundle, by type rather than by name: `--exclude` takes
@@ -12,7 +12,7 @@ vars:
   # assembled from the cluster's own name and would drift with it. Held to the
   # type the program registers by TestDestroy_KeepsTheSecretsBundleByType.
   _CL_SECRETS_URN: '**talos:machine/secrets:Secrets**'
-  _CL_TOPOLOGY: '{{.ROOT}}/infra/cluster/cluster.{{.stack}}.yaml'
+  _CL_TOPOLOGY: '{{.ROOT}}/infra/cluster-k8s/cluster.{{.stack}}.yaml'
   # The cluster's name from its topology — what its nodes, and so its etcd
   # members, are named after. Above every variable that uses it: Task renders
   # file-level vars top to bottom, and one naming a variable declared below it
@@ -279,7 +279,7 @@ tasks:
       - sh: command -v hcloud-upload-image >/dev/null
         msg: "hcloud-upload-image not installed — go install github.com/apricote/hcloud-upload-image@latest"
       - sh: test -f "{{._CL_TOPOLOGY}}"
-        msg: "no topology at {{._CL_TOPOLOGY}} — cp infra/cluster/cluster.example.yaml {{._CL_TOPOLOGY}} and edit adminCIDRs"
+        msg: "no topology at {{._CL_TOPOLOGY}} — cp infra/cluster-k8s/cluster.example.yaml {{._CL_TOPOLOGY}} and edit adminCIDRs"
     cmds:
       # Forty-eight lines of shell used to live here: `curl | jq` for the
       # Image Factory, `hcloud image list | awk` for idempotence, a `case` for
@@ -319,7 +319,7 @@ tasks:
           # Space-separated on purpose: a version token holds no spaces, so
           # word splitting is the whole parser needed here.
           versions=""
-          for topology in "{{.ROOT}}"/infra/cluster/cluster.*.yaml; do
+          for topology in "{{.ROOT}}"/infra/cluster-k8s/cluster.*.yaml; do
             [ -f "$topology" ] || continue
             versions="${versions} $(go run "{{.ROOT}}/tools/topology" get talos-version "$topology")"
           done
@@ -329,7 +329,7 @@ tasks:
           count="$(printf '%s' "${distinct}" | awk 'NF {n++} END {print n + 0}')"
 
           if [ "${count}" -eq 0 ]; then
-            printf '%s\n' "{{._ERR}} cluster · talosctl · no topology in infra/cluster names a Talos version" >&2
+            printf '%s\n' "{{._ERR}} cluster · talosctl · no topology in infra/cluster-k8s names a Talos version" >&2
             exit 1
           fi
 
@@ -374,7 +374,7 @@ tasks:
   machine-config:check:
     desc: "Validate the machine-config patches against Talos itself — no cluster needed"
     # No stack either: the command below validates every topology in
-    # infra/cluster, so there is nothing per-stack about it. The guard was
+    # infra/cluster-k8s, so there is nothing per-stack about it. The guard was
     # here and the stack was never read.
     preconditions:
       - sh: test -x "{{.ROOT}}/bin/talosctl" || command -v talosctl >/dev/null
@@ -387,7 +387,7 @@ tasks:
       # talosctl must match the pinned minor version — the tool refuses
       # otherwise, because a mismatched binary reports conflicts that will not
       # happen.
-      - go run "{{.ROOT}}/tools/talos" "{{.ROOT}}/infra/cluster"
+      - go run "{{.ROOT}}/tools/talos" "{{.ROOT}}/infra/cluster-k8s"
 
   # ---------------------------------------------------------------------------
   # Bring-up
@@ -479,7 +479,7 @@ tasks:
       - sh: '[ -z "{{.target}}" ]'
         msg: "{{._NO_TARGET_USAGE}}"
       - sh: test -f "{{._CL_TOPOLOGY}}"
-        msg: "no topology at {{._CL_TOPOLOGY}} — cp infra/cluster/cluster.example.yaml {{._CL_TOPOLOGY}} and edit adminCIDRs"
+        msg: "no topology at {{._CL_TOPOLOGY}} — cp infra/cluster-k8s/cluster.example.yaml {{._CL_TOPOLOGY}} and edit adminCIDRs"
     # Applying is not the safe half of the pair. `pulumi up` creates servers,
     # and it REPLACES them for any input that forces one — a datacenter, a
     # private address — which on a single-node cluster is the same outage a
@@ -1691,7 +1691,7 @@ tasks:
           # Space-separated on purpose: a version token holds no spaces, so
           # word splitting is the whole parser needed here.
           versions=""
-          for topology in "{{.ROOT}}"/infra/cluster/cluster.*.yaml; do
+          for topology in "{{.ROOT}}"/infra/cluster-k8s/cluster.*.yaml; do
             [ -f "$topology" ] || continue
             versions="${versions} $(go run "{{.ROOT}}/tools/topology" get talos-version "$topology")"
           done
@@ -1701,7 +1701,7 @@ tasks:
           count="$(printf '%s' "${distinct}" | awk 'NF {n++} END {print n + 0}')"
 
           if [ "${count}" -eq 0 ]; then
-            printf '%s\n' "{{._ERR}} cluster · talosctl · no topology in infra/cluster names a Talos version" >&2
+            printf '%s\n' "{{._ERR}} cluster · talosctl · no topology in infra/cluster-k8s names a Talos version" >&2
             exit 1
           fi
 

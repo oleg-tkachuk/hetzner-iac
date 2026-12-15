@@ -40,7 +40,7 @@ flowchart LR
 
     subgraph cloud ["Pulumi Cloud — one stack per project and environment"]
         direction LR
-        cluster[("<b>infra/cluster</b><br/>network · servers · Talos")]
+        cluster[("<b>infra/cluster-k8s</b><br/>network · servers · Talos")]
         backup[("<b>infra/backup</b><br/>Storage Box")]
         layers[("<b>layers/10 … 50</b><br/>the platform")]
         secrets[("<b>stack secrets</b><br/>hcloud token · Talos CA<br/>kubeconfig · talosconfig")]
@@ -183,8 +183,8 @@ pulumi login https://api.pulumi.com
 
 # 2. Describe the cluster. Set network.adminCIDRs to the address you apply
 #    from, or Talos configuration hangs on a filtered port.
-cp infra/cluster/cluster.example.yaml infra/cluster/cluster.dev.yaml
-$EDITOR infra/cluster/cluster.dev.yaml
+cp infra/cluster-k8s/cluster.example.yaml infra/cluster-k8s/cluster.dev.yaml
+$EDITOR infra/cluster-k8s/cluster.dev.yaml
 
 # 3. Create the stack and store the token, encrypted. Never pass it as a task
 #    argument: argv is visible to `ps` and lands in the shell history.
@@ -218,8 +218,8 @@ pass hetzner/token | task cluster:token stack=dev
 Without `stack=` the task prints its usage and never reads stdin.
 
 - The token is stored as ciphertext in the gitignored
-  `infra/cluster/Pulumi.dev.yaml` — the same as `pulumi config set --secret
-  hcloud:token` in `infra/cluster`. Only the cluster tier holds it.
+  `infra/cluster-k8s/Pulumi.dev.yaml` — the same as `pulumi config set --secret
+  hcloud:token` in `infra/cluster-k8s`. Only the cluster tier holds it.
 - An exported `HCLOUD_TOKEN` wins over the stored one.
 - Nodes stay `NotReady` between steps 5 and 6: the cluster tier installs no
   CNI, `layers/10-node-platform` does.
@@ -259,7 +259,7 @@ from and this repository is public — so restore it from wherever you kept it:
 
 ```bash
 # Restore the topology, add the address, then read the diff before applying.
-$EDITOR infra/cluster/cluster.dev.yaml
+$EDITOR infra/cluster-k8s/cluster.dev.yaml
 task cluster:plan stack=dev     # the only change you want is the firewall
 task cluster:apply stack=dev
 ```
@@ -343,8 +343,8 @@ rest of the checks: [operations.md](docs/operations.md#checks-worth-running).
 
 ## Configuration
 
-Everything that shapes a cluster is in `infra/cluster/cluster.<stack>.yaml`,
-copied from [cluster.example.yaml](infra/cluster/cluster.example.yaml) and
+Everything that shapes a cluster is in `infra/cluster-k8s/cluster.<stack>.yaml`,
+copied from [cluster.example.yaml](infra/cluster-k8s/cluster.example.yaml) and
 validated as you type it. Stack config holds the Hetzner token and what each
 layer deploys: [configuration.md](docs/configuration.md#stack-config).
 
@@ -375,7 +375,7 @@ Everything else: [configuration.md](docs/configuration.md).
 
 | Path | Holds |
 |------|-------|
-| [infra/cluster/](infra/cluster) | the Hetzner cluster: network, firewall, control plane, workers |
+| [infra/cluster-k8s/](infra/cluster-k8s) | the Hetzner cluster: network, firewall, control plane, workers |
 | [layers/](layers) | one Pulumi project per platform layer |
 | [internal/pkg/](internal/pkg) | the implementation: the cluster's own description, Pulumi components, the output contract, chart pins, values |
 | [internal/ci/](internal/ci) | the repository's own gates: the cross-file contracts nothing else compares |

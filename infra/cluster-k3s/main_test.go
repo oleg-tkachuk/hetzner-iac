@@ -147,7 +147,7 @@ func TestProgram_RefusesToStartWithoutTheSecretsBundle(t *testing.T) {
 }
 
 func TestProgram_RefusesATalosTopology(t *testing.T) {
-	raw, err := os.ReadFile("../cluster/cluster.example.yaml")
+	raw, err := os.ReadFile("../cluster-k8s/cluster.example.yaml")
 	require.NoError(t, err)
 
 	inDir(t, "dev", string(raw))
@@ -159,5 +159,5 @@ func TestProgram_RefusesATalosTopology(t *testing.T) {
 	err = pulumi.RunErr(program, pulumi.WithMocks("hetzner-cluster-k3s", "dev", noResources{}))
 
 	require.Error(t, err)
-	assert.Contains(t, err.Error(), "infra/cluster builds")
+	assert.Contains(t, err.Error(), "infra/cluster-k8s builds")
 }

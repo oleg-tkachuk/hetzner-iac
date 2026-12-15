@@ -128,7 +128,7 @@ func TestValidate_ChecksTheRepositoryTopologies(t *testing.T) {
 
 	// The committed topologies must always be valid — this is the same check
 	// CI runs, kept as a test so `go test ./...` catches it too.
-	failures, err := Validate([]string{filepath.Join("..", "..", "infra", "cluster")}, io.Discard)
+	failures, err := Validate([]string{filepath.Join("..", "..", "infra", "cluster-k8s")}, io.Discard)
 	require.NoError(t, err)
 	assert.Empty(t, failures)
 }
@@ -181,7 +181,7 @@ func TestTalosVersion_MatchesTheRepositoryTopologies(t *testing.T) {
 	t.Parallel()
 
 	// What CI actually runs.
-	version, err := get("talos-version", filepath.Join("..", "..", "infra", "cluster", "cluster.example.yaml"))
+	version, err := get("talos-version", filepath.Join("..", "..", "infra", "cluster-k8s", "cluster.example.yaml"))
 	require.NoError(t, err)
 	assert.Regexp(t, `^v\d+\.\d+\.\d+$`, version)
 }
@@ -247,7 +247,7 @@ func projectPaths(t *testing.T) []string {
 
 	// Globbed rather than named. infra/ holds the tiers — the cluster, and
 	// anything that creates cloud resources without writing to Kubernetes —
-	// and this helper used to name infra/cluster alone. When the backup
+	// and this helper used to name infra/cluster-k8s alone. When the backup
 	// project moved out of layers/ and into infra/, that spelling stopped
 	// finding it: the two checks below went on passing while covering one
 	// project fewer, which is the failure a hard-coded path always has.
@@ -337,7 +337,7 @@ func TestGet_ReadsEveryFieldFromEveryTopologyPresent(t *testing.T) {
 	// Globbed rather than named: only cluster.example.yaml is committed, and a
 	// working copy also has the stack topologies it was copied into. Every one
 	// present has to be readable.
-	paths, err := filepath.Glob(filepath.Join("..", "..", "infra", "cluster", "cluster.*.yaml"))
+	paths, err := filepath.Glob(filepath.Join("..", "..", "infra", "cluster-k8s", "cluster.*.yaml"))
 	require.NoError(t, err)
 	require.NotEmpty(t, paths, "cluster.example.yaml is committed and must be here")
 
@@ -353,7 +353,7 @@ func TestGet_ReadsEveryFieldFromEveryTopologyPresent(t *testing.T) {
 func TestGet_RefusesAnUnknownField(t *testing.T) {
 	t.Parallel()
 
-	_, err := get("talos_version", filepath.Join("..", "..", "infra", "cluster", "cluster.example.yaml"))
+	_, err := get("talos_version", filepath.Join("..", "..", "infra", "cluster-k8s", "cluster.example.yaml"))
 
 	require.Error(t, err)
 	// The message lists the alternatives, because a typo in a task is
@@ -420,7 +420,7 @@ const sectionRule = "# ───"
 func TestExampleTopology_EveryCommentedAlternativeIsValid(t *testing.T) {
 	t.Parallel()
 
-	path := filepath.Join("..", "..", "infra", "cluster", "cluster.example.yaml")
+	path := filepath.Join("..", "..", "infra", "cluster-k8s", "cluster.example.yaml")
 
 	raw, err := os.ReadFile(path)
 	require.NoError(t, err)

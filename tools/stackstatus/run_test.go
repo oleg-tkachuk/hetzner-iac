@@ -176,7 +176,7 @@ func TestRun_ReportsEveryProjectAndTheClusterTheyShare(t *testing.T) {
 	rendered := out.String()
 	for _, want := range []string{
 		"cluster   " + clusterName, backendURL + " as " + backendUser, cliVersion,
-		"cluster           ✔  update #42", "10-node-platform  ✔  update #42",
+		"cluster-k8s       ✔  update #42", "10-node-platform  ✔  update #42",
 		"2 stacks · 2 succeeded · 17 resources",
 	} {
 		assert.Contains(t, rendered, want)

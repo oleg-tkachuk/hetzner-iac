@@ -15,7 +15,7 @@ import (
 
 // args is a full command line.
 func args() []string {
-	return []string{"dev", "kubeconfig", "topology.yaml", "infra/cluster", "layers/10-node-platform"}
+	return []string{"dev", "kubeconfig", "topology.yaml", "infra/cluster-k8s", "layers/10-node-platform"}
 }
 
 // world is what run sees through deps, and what it asked for.
@@ -228,7 +228,7 @@ func TestParseArgs_NamesEachArgument(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, invocation{
 		stack: "dev", kubeconfig: "kubeconfig", topology: "topology.yaml",
-		dirs: []string{"infra/cluster", "layers/10-node-platform"},
+		dirs: []string{"infra/cluster-k8s", "layers/10-node-platform"},
 	}, got)
 }
 

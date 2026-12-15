@@ -5,7 +5,7 @@ silent: true
 
 vars:
   _BK_DIR: '{{.ROOT}}/infra/backup'
-  _BK_CLUSTER_DIR: '{{.ROOT}}/infra/cluster'
+  _BK_CLUSTER_DIR: '{{.ROOT}}/infra/cluster-k8s'
   _BK_STACK: '{{.stack}}'
   # The config key infra/backup reads its token from: layer.HcloudTokenKey,
   # under the project's namespace. TestBackupTokenKey_IsTheOneTheProgramReads
