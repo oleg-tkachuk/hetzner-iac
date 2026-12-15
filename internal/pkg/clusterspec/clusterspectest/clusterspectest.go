@@ -51,6 +51,28 @@ workerPools:
 // Through ParseTopology rather than a struct literal, so the defaults and the
 // validation a real load applies are applied here too: a fixture built by hand
 // is a topology no file could produce.
+// ValidK3s is Valid as a K3s cluster: the same shape, with the k3s block
+// in place of the talos one.
+const ValidK3s = `
+apiVersion: hetzner-iac/v1
+kind: Cluster
+metadata:
+  name: platform-k3s
+placement:
+  location: hel1
+network:
+  adminCIDRs:
+    - 203.0.113.4/32
+distribution: k3s
+k3s:
+  version: v1.37.1+k3s1
+controlPlane:
+  count: 3
+workerPools:
+  - name: worker
+    count: 2
+`
+
 func MustParse(t *testing.T, raw string) *clusterspec.Topology {
 	t.Helper()
 

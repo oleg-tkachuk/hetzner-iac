@@ -48,7 +48,9 @@ func ciliumValuesFor(t *testing.T, controlPlaneCount int, routingMode string) ma
 	return render(t, "cilium", CiliumData(
 		pulumi.String(testPodCIDR),
 		pulumi.Int(controlPlaneCount),
-		pulumi.String(routingMode)))
+		pulumi.String(routingMode),
+		pulumi.String(clusterspec.KubePrismHost),
+		pulumi.Int(clusterspec.KubePrismPort)))
 }
 
 func ccmValues(t *testing.T) map[string]any {
@@ -97,6 +99,22 @@ func TestCiliumValues_ReplacesKubeProxy(t *testing.T) {
 	assert.Equal(t, true, ciliumValues(t, 3)[charts.CiliumKubeProxyReplacement])
 }
 
+func TestCiliumValues_TalksToTheAPIWhereTheTierSays(t *testing.T) {
+	t.Parallel()
+
+	// K3s has no KubePrism: its tier publishes the API's private address and
+	// 6443, and Cilium must take them rather than a Talos default.
+	rendered := render(t, "cilium", CiliumData(
+		pulumi.String(testPodCIDR),
+		pulumi.Int(1),
+		pulumi.String(clusterspec.RoutingModeNative),
+		pulumi.String("10.0.1.2"),
+		pulumi.Int(6443)))
+
+	assert.Equal(t, "10.0.1.2", rendered[charts.CiliumK8sServiceHost])
+	assert.Equal(t, float64(6443), rendered[charts.CiliumK8sServicePort])
+}
+
 func TestCiliumValues_TalksToTheAPIThroughKubePrism(t *testing.T) {
 	t.Parallel()
 
@@ -105,7 +123,7 @@ func TestCiliumValues_TalksToTheAPIThroughKubePrism(t *testing.T) {
 	// instead would tie the CNI to one control-plane node's life.
 	rendered := ciliumValues(t, 3)
 
-	assert.Equal(t, KubePrismHost, rendered[charts.CiliumK8sServiceHost])
+	assert.Equal(t, clusterspec.KubePrismHost, rendered[charts.CiliumK8sServiceHost])
 	// The port itself is held against the machine config by
 	// internal/pkg/clusterspec's TestClusterPatch_KubePrismPortIsTheOneCiliumIsPointedAt,
 	// which renders the patch Talos is given. What this asserts is the other
@@ -313,6 +331,9 @@ func (m stackMocks) outputs() resource.PropertyMap {
 		resource.PropertyKey(clusterref.OutputLocation):          resource.NewStringProperty(clusterref.ProbeLocation),
 		resource.PropertyKey(clusterref.OutputHcloudToken):       resource.NewStringProperty(m.exported),
 		resource.PropertyKey(clusterref.OutputControlPlaneCount): resource.NewNumberProperty(3),
+		resource.PropertyKey(clusterref.OutputDistribution):      resource.NewStringProperty("talos"),
+		resource.PropertyKey(clusterref.OutputAPIServiceHost):    resource.NewStringProperty("localhost"),
+		resource.PropertyKey(clusterref.OutputAPIServicePort):    resource.NewNumberProperty(7445),
 		resource.PropertyKey(clusterref.OutputRoutingMode):       resource.NewStringProperty(clusterspec.RoutingModeNative),
 	}
 }

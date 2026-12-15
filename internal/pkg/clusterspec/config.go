@@ -52,7 +52,9 @@ type Topology struct {
 	Metadata     MetadataSpec     `json:"metadata"`
 	Placement    PlacementSpec    `json:"placement"`
 	Network      NetworkSpec      `json:"network"`
-	Talos        TalosSpec        `json:"talos"`
+	Distribution string           `json:"distribution,omitempty"`
+	Talos        TalosSpec        `json:"talos,omitempty"`
+	K3s          K3sSpec          `json:"k3s,omitempty"`
 	Kubernetes   KubernetesSpec   `json:"kubernetes"`
 	ControlPlane ControlPlaneSpec `json:"controlPlane"`
 	WorkerPools  []WorkerPoolSpec `json:"workerPools"`
@@ -497,13 +499,12 @@ func (t *Topology) ApplyDefaults() {
 	setIfEmpty(&t.Network.PodCIDR, DefaultPodCIDR)
 	setIfEmpty(&t.Network.ServiceCIDR, DefaultServiceCIDR)
 	setIfEmpty(&t.Network.RoutingMode, DefaultRoutingMode)
-	setIfEmpty(&t.Talos.Architecture, DefaultArchitecture)
-	setIfEmpty(&t.Kubernetes.Version, DefaultKubernetesVersion)
+	t.applyDistributionDefaults()
 
 	// After the architecture above, and the order is load-bearing: the default
 	// server types are derived from it, so filling them in first would pick
 	// x86 types for an Arm topology that had simply left the architecture out.
-	setIfEmpty(&t.ControlPlane.ServerType, DefaultControlPlaneServerType(t.Talos.Architecture))
+	setIfEmpty(&t.ControlPlane.ServerType, DefaultControlPlaneServerType(t.Architecture()))
 
 	if t.ControlPlane.Count == 0 {
 		t.ControlPlane.Count = 1
@@ -514,7 +515,7 @@ func (t *Topology) ApplyDefaults() {
 	}
 
 	for i := range t.WorkerPools {
-		setIfEmpty(&t.WorkerPools[i].ServerType, DefaultWorkerServerType(t.Talos.Architecture))
+		setIfEmpty(&t.WorkerPools[i].ServerType, DefaultWorkerServerType(t.Architecture()))
 	}
 
 	setBoolIfUnset(&t.Network.PublicIPv4, DefaultPublicIPv4)
@@ -801,6 +802,25 @@ func (t *Topology) ConfigContract() string {
 }
 
 func (t *Topology) validateVersions() []string {
+	problems := t.validateDistribution()
+
+	if !slices.Contains(RoutingModes, t.Network.RoutingMode) {
+		problems = append(problems, fmt.Sprintf(
+			"network.routingMode is %q: must be %s",
+			t.Network.RoutingMode, strings.Join(RoutingModes, " or ")))
+	}
+
+	if !slices.Contains(Architectures, t.Architecture()) {
+		problems = append(problems, fmt.Sprintf("%s %q must be %s",
+			t.architectureField(), t.Architecture(), strings.Join(Architectures, " or ")))
+	}
+
+	return problems
+}
+
+// validateTalosVersions checks the talos block and the Kubernetes version it
+// is paired with.
+func (t *Topology) validateTalosVersions() []string {
 	var problems []string
 
 	if !semverish.MatchString(t.Talos.Version) {
@@ -813,17 +833,6 @@ func (t *Topology) validateVersions() []string {
 		problems = append(problems, fmt.Sprintf(
 			"kubernetes.version %q must look like v1.37.1, or be empty to take the pinned default",
 			t.Kubernetes.Version))
-	}
-
-	if !slices.Contains(RoutingModes, t.Network.RoutingMode) {
-		problems = append(problems, fmt.Sprintf(
-			"network.routingMode is %q: must be %s",
-			t.Network.RoutingMode, strings.Join(RoutingModes, " or ")))
-	}
-
-	if !slices.Contains(Architectures, t.Talos.Architecture) {
-		problems = append(problems, fmt.Sprintf("talos.architecture %q must be %s",
-			t.Talos.Architecture, strings.Join(Architectures, " or ")))
 	}
 
 	return problems

@@ -2,15 +2,14 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/oleg-tkachuk/hetzner-iac/infra/cluster/cluster.schema.json",
   "title": "Hetzner cluster topology",
-  "description": "The whole per-environment description of one cluster. Loaded by infra/cluster from cluster.<stack>.yaml. Validation here is for the editor; pkg/hetzner validates the same file at plan time and reports every problem at once, including the ones a schema cannot express.",
+  "description": "The whole per-environment description of one cluster. Loaded by infra/cluster (Talos) or infra/cluster-k3s (K3s) from cluster.<stack>.yaml. Validation here is for the editor; pkg/hetzner validates the same file at plan time and reports every problem at once, including the ones a schema cannot express.",
   "type": "object",
   "required": [
     "apiVersion",
     "kind",
     "metadata",
     "placement",
-    "network",
-    "talos"
+    "network"
   ],
   "additionalProperties": false,
   "properties": {
@@ -40,7 +39,7 @@
         },
         "dnsZone": {
           "type": "string",
-          "description": "Zone as delegated to Hetzner, when Hetzner holds the authoritative DNS for `domain`. A second field because the zone cut cannot be derived from a name. Empty is supported even with a domain set \u2014 the DNS may be hosted anywhere, and 40-ingress then creates no records. `domain` must equal this or be a subdomain of it.",
+          "description": "Zone as delegated to Hetzner, when Hetzner holds the authoritative DNS for `domain`. A second field because the zone cut cannot be derived from a name. Empty is supported even with a domain set — the DNS may be hosted anywhere, and 40-ingress then creates no records. `domain` must equal this or be a subdomain of it.",
           "pattern": "^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)+$"
         }
       }
@@ -116,13 +115,20 @@
         },
         "publicIPv4": {
           "type": "boolean",
-          "description": "Keep a routable address on every node, and target it from Talos and the kubeconfig. Default TRUE \u2014 an apply from outside the private network needs one."
+          "description": "Keep a routable address on every node, and target it from Talos and the kubeconfig. Default TRUE — an apply from outside the private network needs one."
         },
         "allowICMP": {
           "type": "boolean",
           "description": "Open ping from adminCIDRs. Default false."
         }
       }
+    },
+    "distribution": {
+      "enum": [
+        "talos",
+        "k3s"
+      ],
+      "description": "The Kubernetes distribution. Default talos, built by infra/cluster; k3s is built by infra/cluster-k3s, and each project refuses the other's topology."
     },
     "talos": {
       "type": "object",
@@ -151,6 +157,31 @@
         "imageSelector": {
           "type": "string",
           "description": "Override the snapshot selector. Empty derives os=talos,talos-version=<version>, the labels cluster:image:bake writes."
+        }
+      }
+    },
+    "k3s": {
+      "type": "object",
+      "required": [
+        "version"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "version": {
+          "type": "string",
+          "pattern": "^v\\d+\\.\\d+\\.\\d+\\+k3s\\d+$",
+          "description": "The K3s release, e.g. v1.37.1+k3s1. It fixes the Kubernetes version, so kubernetes.version may only repeat it."
+        },
+        "architecture": {
+          "enum": [
+            "x86",
+            "arm"
+          ],
+          "description": "x86 or arm: picks the server types. Default x86."
+        },
+        "image": {
+          "type": "string",
+          "description": "The Hetzner OS image the nodes boot. Default ubuntu-24.04: K3s installs through cloud-init, so nothing is baked."
         }
       }
     },
@@ -229,6 +260,36 @@
           }
         }
       }
+    }
+  },
+  "if": {
+    "properties": {
+      "distribution": {
+        "const": "k3s"
+      }
+    },
+    "required": [
+      "distribution"
+    ]
+  },
+  "then": {
+    "required": [
+      "k3s"
+    ],
+    "not": {
+      "required": [
+        "talos"
+      ]
+    }
+  },
+  "else": {
+    "required": [
+      "talos"
+    ],
+    "not": {
+      "required": [
+        "k3s"
+      ]
     }
   }
 }

@@ -6,7 +6,6 @@ package main
 
 import (
 	"github.com/oleg-tkachuk/hetzner-iac/internal/pkg/charts"
-	"github.com/oleg-tkachuk/hetzner-iac/internal/pkg/clusterspec"
 	"github.com/oleg-tkachuk/hetzner-iac/internal/pkg/platform"
 
 	"github.com/pulumi/pulumi/sdk/v3/go/pulumi"
@@ -46,9 +45,11 @@ func operatorReplicas(controlPlaneCount int) int {
 //   - kubeProxyReplacement must be on, because Talos was configured with
 //     kube-proxy disabled. Without it there is no service dataplane at all and
 //     every ClusterIP silently blackholes.
-//   - k8sServiceHost points at KubePrism on localhost rather than at the API
-//     server. KubePrism is a node-local load balancer over the control plane,
-//     so Cilium keeps working while a control-plane node is replaced.
+//   - k8sServiceHost and k8sServicePort are where the cluster tier says the
+//     API is reachable from the host network. On Talos that is KubePrism on
+//     localhost, a node-local load balancer over the control plane, so Cilium
+//     keeps working while a control-plane node is replaced. On K3s it is the
+//     API load balancer's private address, or the only control-plane node's.
 //   - Native routing depends on the hcloud CCM's route controller, enabled in
 //     this layer. With routes but no native routing the packets are
 //     encapsulated for no reason; with native routing but no routes they are
@@ -62,19 +63,22 @@ func CiliumData(
 	podCIDR pulumi.StringInput,
 	controlPlaneCount pulumi.IntInput,
 	routingMode pulumi.StringInput,
+	apiHost pulumi.StringInput,
+	apiPort pulumi.IntInput,
 ) pulumi.Output {
 	// Apply3 takes the three outputs as TYPED arguments. The pulumi.All form
 	// it replaces handed the callback a []any and left all three to be
 	// recovered by position: two of them are strings, so swapping the CIDR and
 	// the routing mode still compiles, still runs, and configures Cilium with
 	// a routing mode of "10.244.0.0/16".
-	return pulumix.Apply3(
+	return pulumix.Apply5(
 		podCIDR.ToStringOutput(), controlPlaneCount.ToIntOutput(), routingMode.ToStringOutput(),
-		func(podCIDR string, controlPlaneCount int, routingMode string) any {
+		apiHost.ToStringOutput(), apiPort.ToIntOutput(),
+		func(podCIDR string, controlPlaneCount int, routingMode string, apiHost string, apiPort int) any {
 			return charts.CiliumValues{
 				PodCIDR:          podCIDR,
-				APIHost:          KubePrismHost,
-				APIPort:          clusterspec.KubePrismPort,
+				APIHost:          apiHost,
+				APIPort:          apiPort,
 				OperatorReplicas: operatorReplicas(controlPlaneCount),
 				RoutingMode:      routingMode,
 			}

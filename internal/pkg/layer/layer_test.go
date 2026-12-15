@@ -58,6 +58,9 @@ func (m *mocks) NewResource(args pulumi.MockResourceArgs) (string, resource.Prop
 				resource.PropertyKey(clusterref.OutputLocation):          resource.NewStringProperty(clusterref.ProbeLocation),
 				resource.PropertyKey(clusterref.OutputHcloudToken):       resource.NewStringProperty("token"),
 				resource.PropertyKey(clusterref.OutputControlPlaneCount): resource.NewNumberProperty(3),
+				resource.PropertyKey(clusterref.OutputDistribution):      resource.NewStringProperty("talos"),
+				resource.PropertyKey(clusterref.OutputAPIServiceHost):    resource.NewStringProperty("localhost"),
+				resource.PropertyKey(clusterref.OutputAPIServicePort):    resource.NewNumberProperty(7445),
 			}),
 		}, nil
 	}
