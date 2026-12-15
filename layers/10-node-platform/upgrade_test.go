@@ -199,3 +199,47 @@ func afterComments(document string) string {
 
 	return strings.Join(kept, "\n")
 }
+
+// TestBoundController_SetsResourcesOnTheDeploymentOnly reads the vendored
+// Deployment through the transformation the ConfigGroup applies.
+func TestBoundController_SetsResourcesOnTheDeploymentOnly(t *testing.T) {
+	t.Parallel()
+
+	raw, err := os.ReadFile(UpgradeControllerManifest)
+	require.NoError(t, err)
+
+	deployments := 0
+
+	for _, document := range splitDocuments(string(raw)) {
+		var state map[string]any
+
+		require.NoError(t, yaml.Unmarshal([]byte(document), &state))
+		boundController(state)
+
+		containers := nestedContainers(state)
+		if state["kind"] != "Deployment" {
+			assert.Empty(t, containers)
+
+			continue
+		}
+
+		deployments++
+
+		require.NotEmpty(t, containers)
+
+		for _, container := range containers {
+			assert.Equal(t, UpgradeControllerResources, container.(map[string]any)["resources"])
+		}
+	}
+
+	assert.Equal(t, 1, deployments)
+}
+
+func nestedContainers(state map[string]any) []any {
+	spec, _ := state["spec"].(map[string]any)
+	template, _ := spec["template"].(map[string]any)
+	podSpec, _ := template["spec"].(map[string]any)
+	containers, _ := podSpec["containers"].([]any)
+
+	return containers
+}

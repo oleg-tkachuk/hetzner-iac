@@ -77,8 +77,36 @@ func createUpgradeController(r *layer.Runner, dependencies []pulumi.Resource) (p
 	r.Log.Step(UpgradeControllerComponent, "installed, so nodes follow the topology's K3s release")
 
 	return yaml.NewConfigGroup(r.Ctx, UpgradeControllerComponent, &yaml.ConfigGroupArgs{
-		Files: []string{UpgradeCRDManifest, UpgradeControllerManifest},
+		Files:           []string{UpgradeCRDManifest, UpgradeControllerManifest},
+		Transformations: []yaml.Transformation{boundController},
 	}, r.With(layer.DependsOn(dependencies)...)...)
+}
+
+// UpgradeControllerResources bound the controller, which upstream ships with
+// none — on a control-plane node that also runs etcd. Set here rather than
+// in the vendored copy, so the copy still matches its recorded digest.
+var UpgradeControllerResources = map[string]any{
+	"requests": map[string]any{"cpu": "10m", "memory": "32Mi"},
+	"limits":   map[string]any{"memory": "128Mi"},
+}
+
+// boundController sets UpgradeControllerResources on the controller's
+// containers, and leaves every other object as vendored.
+func boundController(state map[string]any, _ ...pulumi.ResourceOption) {
+	if state["kind"] != "Deployment" {
+		return
+	}
+
+	spec, _ := state["spec"].(map[string]any)
+	template, _ := spec["template"].(map[string]any)
+	podSpec, _ := template["spec"].(map[string]any)
+	containers, _ := podSpec["containers"].([]any)
+
+	for _, container := range containers {
+		if typed, ok := container.(map[string]any); ok {
+			typed["resources"] = UpgradeControllerResources
+		}
+	}
 }
 
 // createUpgradePlans writes the server and agent Plans for the release.
