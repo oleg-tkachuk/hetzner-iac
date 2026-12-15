@@ -300,7 +300,7 @@ func TestCI_ClassifiesDocumentationAsInert(t *testing.T) {
 		"tasks/platform.task.yaml":                       false,
 		"layers/20-network-policy/Pulumi.yaml":           false,
 		"layers/20-network-policy/manifests/10-dns.yaml": false,
-		"infra/cluster-k8s/cluster.example.yaml":             false,
+		"infra/cluster-k8s/cluster.example.yaml":         false,
 		".github/workflows/ci.yaml":                      false,
 		".github/actions/setup-go/action.yml":            false,
 		".checkov.yaml":                                  false,
