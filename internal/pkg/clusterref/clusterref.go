@@ -61,7 +61,14 @@ import (
 // v4 added ingressIpv4Id and ingressIpv6Id. The ingress load balancer lives in
 // 40-ingress and its addresses must outlive it, so the tier keeps them as
 // Primary IPs and the layer creates the load balancer on them.
-const ContractVersion = 4
+//
+// v5 added distribution, apiServiceHost and apiServicePort, when K3s joined
+// Talos as a cluster tier. The CNI reaches the API server somewhere the
+// distribution decides — KubePrism on the node for Talos, the API's private
+// address for K3s — so the tier publishes it instead of 10-node-platform
+// assuming Talos. talosconfig stays in the contract and is empty on K3s,
+// because the contract is total.
+const ContractVersion = 5
 
 // Output names exported by the cluster tier. Renaming one is a breaking change
 // to every layer, which is why they are constants rather than literals.
@@ -84,6 +91,9 @@ const (
 	OutputDNSZone           = "dnsZone"
 	OutputIngressIPv4ID     = "ingressIpv4Id"
 	OutputIngressIPv6ID     = "ingressIpv6Id"
+	OutputDistribution      = "distribution"
+	OutputAPIServiceHost    = "apiServiceHost"
+	OutputAPIServicePort    = "apiServicePort"
 )
 
 // ProbeLocation is the Hetzner location every test fixture and every render
@@ -143,6 +153,9 @@ var Declared = []string{
 	OutputDNSZone,
 	OutputIngressIPv4ID,
 	OutputIngressIPv6ID,
+	OutputDistribution,
+	OutputAPIServiceHost,
+	OutputAPIServicePort,
 }
 
 // Cluster is the resolved view of the cluster tier's outputs.
@@ -205,6 +218,13 @@ type Cluster struct {
 	// node — Cilium's operator binds a host port, so it is one.
 	ControlPlaneCount pulumi.IntOutput
 
+	// Distribution is talos or k3s. APIServiceHost and APIServicePort are
+	// where host-network components such as the CNI reach the API server
+	// before any Service exists.
+	Distribution   pulumi.StringOutput
+	APIServiceHost pulumi.StringOutput
+	APIServicePort pulumi.IntOutput
+
 	// ContractCheck resolves to the producer's contract version, or fails with
 	// the command that republishes it.
 	//
@@ -258,6 +278,9 @@ func Resolve(ctx *pulumi.Context, ref string) (*Cluster, error) {
 		DNSZone:           stack.GetStringOutput(pulumi.String(OutputDNSZone)),
 		IngressIPv4ID:     stack.GetIntOutput(pulumi.String(OutputIngressIPv4ID)),
 		IngressIPv6ID:     stack.GetIntOutput(pulumi.String(OutputIngressIPv6ID)),
+		Distribution:      stack.GetStringOutput(pulumi.String(OutputDistribution)),
+		APIServiceHost:    stack.GetStringOutput(pulumi.String(OutputAPIServiceHost)),
+		APIServicePort:    stack.GetIntOutput(pulumi.String(OutputAPIServicePort)),
 	}, nil
 }
 

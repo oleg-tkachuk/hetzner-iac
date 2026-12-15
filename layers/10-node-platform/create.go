@@ -42,7 +42,9 @@ func createCNI(r *layer.Runner, dependencies []pulumi.Resource) (pulumi.Resource
 	return r.Release(layer.ReleaseArgs{
 		Chart:          chosen.Chart,
 		TimeoutSeconds: CiliumTimeoutSeconds,
-		ValuesYAML:     values.Asset(chosen.Chart, CiliumData(r.Cluster.PodCIDR, r.Cluster.ControlPlaneCount, r.Cluster.RoutingMode)),
+		ValuesYAML:     values.Asset(chosen.Chart, CiliumData(
+			r.Cluster.PodCIDR, r.Cluster.ControlPlaneCount, r.Cluster.RoutingMode,
+			r.Cluster.APIServiceHost, r.Cluster.APIServicePort)),
 	}, layer.DependsOn(dependencies)...)
 }
 

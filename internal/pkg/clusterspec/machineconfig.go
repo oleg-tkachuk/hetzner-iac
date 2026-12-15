@@ -146,6 +146,10 @@ func NetworkGateway(ipRange string) (string, error) {
 // needs Pulumi at all.
 const KubePrismPort = 7445
 
+// KubePrismHost is where KubePrism listens: on the node itself, so a
+// host-network client reaching it does not depend on one control-plane node.
+const KubePrismHost = "localhost"
+
 // BuildClusterPatch renders the shared machine-config patch.
 //
 // Two choices here are deliberate and coupled to the layers above:

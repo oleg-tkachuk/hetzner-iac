@@ -78,6 +78,10 @@ func program(ctx *pulumi.Context) error {
 		return err
 	}
 
+	if err := topology.ExpectDistribution(clusterspec.DistributionTalos); err != nil {
+		return err
+	}
+
 	// Nothing shaping the cluster comes from `pulumi config` any more. The
 	// topology is the whole per-environment description, so a cluster is
 	// reviewable in a diff and reproducible from a clone — three switches
@@ -226,6 +230,12 @@ func exports(topology *clusterspec.Topology, cluster *hetzner.Cluster, token pul
 		// it: 40-ingress creates the load balancer on them.
 		clusterref.OutputIngressIPv4ID: cluster.IngressIPv4ID,
 		clusterref.OutputIngressIPv6ID: cluster.IngressIPv6ID,
+
+		// Talos runs KubePrism on every node, so the CNI is pointed at the
+		// node itself rather than at any one control-plane address.
+		clusterref.OutputDistribution:   pulumi.String(clusterspec.DistributionTalos),
+		clusterref.OutputAPIServiceHost: pulumi.String(clusterspec.KubePrismHost),
+		clusterref.OutputAPIServicePort: pulumi.Int(clusterspec.KubePrismPort),
 	}
 }
 

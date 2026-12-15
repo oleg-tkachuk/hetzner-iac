@@ -64,7 +64,7 @@ func ValidateServerTypes(ctx *pulumi.Context, topology *clusterspec.Topology) er
 		return nil
 	}
 
-	want := topology.Talos.Architecture
+	want := topology.Architecture()
 
 	var missing, wrongArch []string
 
@@ -93,7 +93,7 @@ func ValidateServerTypes(ctx *pulumi.Context, topology *clusterspec.Topology) er
 
 	if len(wrongArch) > 0 {
 		problems = append(problems, fmt.Sprintf(
-			"%s, but the baked Talos image is %s — a mismatched type will not boot",
+			"%s, but the node image is %s — a mismatched type will not boot",
 			strings.Join(wrongArch, ", "), want))
 	}
 
