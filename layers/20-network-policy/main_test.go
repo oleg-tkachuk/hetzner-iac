@@ -766,6 +766,7 @@ func TestPods_AreDeniedTheMetadataService(t *testing.T) {
 		for _, deny := range p.Spec.EgressDeny {
 			if slices.Contains(deny.ToCIDR, hcloudMetadataCIDR) {
 				assert.Empty(t, deny.ToPorts, "the deny is narrowed to ports, so the rest stay open")
+
 				policies = append(policies, p)
 			}
 		}
