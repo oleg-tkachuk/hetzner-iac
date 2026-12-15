@@ -51,6 +51,9 @@ func current() stackMocks {
 		resource.PropertyKey(clusterref.OutputLocation):          resource.NewStringProperty(clusterref.ProbeLocation),
 		resource.PropertyKey(clusterref.OutputHcloudToken):       resource.MakeSecret(resource.NewStringProperty("token-from-the-cluster-tier")),
 		resource.PropertyKey(clusterref.OutputControlPlaneCount): resource.NewNumberProperty(3),
+		resource.PropertyKey(clusterref.OutputDistribution):      resource.NewStringProperty("talos"),
+		resource.PropertyKey(clusterref.OutputAPIServiceHost):    resource.NewStringProperty("localhost"),
+		resource.PropertyKey(clusterref.OutputAPIServicePort):    resource.NewNumberProperty(7445),
 	}}
 }
 
@@ -285,6 +288,9 @@ func TestOutputNames_AreStable(t *testing.T) {
 	assert.Equal(t, "dnsZone", clusterref.OutputDNSZone)
 	assert.Equal(t, "ingressIpv4Id", clusterref.OutputIngressIPv4ID)
 	assert.Equal(t, "ingressIpv6Id", clusterref.OutputIngressIPv6ID)
+	assert.Equal(t, "distribution", clusterref.OutputDistribution)
+	assert.Equal(t, "apiServiceHost", clusterref.OutputAPIServiceHost)
+	assert.Equal(t, "apiServicePort", clusterref.OutputAPIServicePort)
 }
 
 // TestOutputNames_ArePinnedWithoutException catches the way the list above
