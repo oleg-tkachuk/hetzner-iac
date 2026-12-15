@@ -1,0 +1,24 @@
+# yaml-language-server: $schema=../cluster/cluster.schema.json
+#
+# A K3s cluster. Copy to cluster.<stack>.yaml and set adminCIDRs. Everything
+# outside the k3s block means what it means for infra/cluster.
+apiVersion: hetzner-iac/v1
+kind: Cluster
+metadata:
+  name: platform-k3s
+placement:
+  location: hel1
+network:
+  adminCIDRs:
+    - 203.0.113.4/32
+  routingMode: native
+distribution: k3s
+k3s:
+  # The release fixes the Kubernetes version; kubernetes.version is left out.
+  version: v1.37.1+k3s1
+  architecture: x86
+controlPlane:
+  count: 3
+  serverType: cx23
+  apiLoadBalancerType: lb11
+workerPools: []

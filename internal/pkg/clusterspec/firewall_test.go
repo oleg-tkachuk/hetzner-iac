@@ -1,6 +1,7 @@
 package clusterspec_test
 
 import (
+	"strconv"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -91,5 +92,17 @@ func TestBuildFirewallRules_RejectsMalformedExtraRules(t *testing.T) {
 			require.Error(t, err)
 			assert.Contains(t, err.Error(), tc.wantMsg)
 		})
+	}
+}
+
+func TestBuildFirewallRules_K3sOpensNoTalosAPI(t *testing.T) {
+	t.Parallel()
+
+	rules, err := clusterspec.BuildFirewallRules([]string{"203.0.113.4/32"},
+		clusterspec.FirewallRuleOptions{Distribution: clusterspec.DistributionK3s})
+	require.NoError(t, err)
+
+	for _, rule := range rules {
+		assert.NotEqual(t, strconv.Itoa(clusterspec.PortTalosdAPI), rule.Port)
 	}
 }
