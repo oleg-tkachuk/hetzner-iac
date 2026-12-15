@@ -18,6 +18,15 @@ skip-path:
   - ^\.git/
   # Internal documents, not shipped.
   - ^docs/
+  # The vendored system-upgrade-controller, which cannot take a fix in the
+  # file without leaving the digest internal/ci records for it. Its nine
+  # findings are on the one Deployment: no probes (upstream serves no health
+  # endpoint), no resources, a writable root, IfNotPresent, and checkov not
+  # crediting the container-level securityContext it does set (non-root,
+  # no privilege escalation, every capability dropped, RuntimeDefault).
+  # layers/10-node-platform/upgrade.go adds requests and a memory limit at
+  # apply time. Its CRD beside it passes, so only this file is skipped.
+  - 10-node-platform/manifests/system-upgrade-controller\.yaml$
 
 quiet: true
 compact: true
