@@ -21,7 +21,7 @@ version: "3"
 #   GO_MODULES   list of module directories for the Go scans (default ["."])
 #   DOCKERFILES  list of Dockerfiles to lint               (default: discovered)
 #   SCAN_EXCLUDE find(1) predicates discovery skips — vendored and throwaway trees
-#   BASE         branch the new-findings and breaking gates compare against
+#   SECURITY_BASE      branch the new-findings and breaking gates compare against
 #   GOSEC_FLAGS        extra gosec flags
 #   GO_TOOL_MODFILE    a go.mod whose `tool` directives pin govulncheck,
 #                      golangci-lint and gosec, when a module's own does not;
@@ -70,7 +70,7 @@ vars:
   _SEC_MODULES:
     ref: 'default (list ".") .GO_MODULES'
   # Branch the breaking-change and new-issue gates compare against.
-  _SEC_BASE: '{{.BASE | default "main"}}'
+  _SEC_BASE: '{{.SECURITY_BASE | default "main"}}'
   _SEC_GOSEC_FLAGS: '{{.GOSEC_FLAGS | default ""}}'
   _SEC_TOOL_MOD: '{{.GO_TOOL_MODFILE | default ""}}'
   _SEC_LINT_MOD: '{{.GOLANGCI_LINT_MODFILE | default ""}}'
