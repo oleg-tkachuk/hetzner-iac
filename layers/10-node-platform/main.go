@@ -1,6 +1,8 @@
 // Command node-platform makes a Hetzner server into a working Kubernetes
 // node: Cilium for the dataplane, the hcloud cloud controller manager for
-// addresses and routes, and the CSI driver for volumes.
+// addresses and routes, and the CSI driver for volumes. On K3s it also
+// installs system-upgrade-controller, which keeps running nodes on the
+// release the topology declares.
 //
 // # Why these are one stack and not three
 //
@@ -129,6 +131,19 @@ var Components = layer.Components{
 		ValuesFrom: func(r *layer.Runner) pulumi.Output {
 			return CSIData(r.Cluster.Location)
 		},
+	},
+	{
+		// K3s only: see upgrade.go. After the CNI because the controller is
+		// an ordinary pod, and nothing else here waits on it.
+		Name:   UpgradeControllerComponent,
+		After:  []string{CNIComponent},
+		Create: createUpgradeController,
+	},
+	{
+		// After the controller, which installs the Plan CRD.
+		Name:   UpgradePlansComponent,
+		After:  []string{UpgradeControllerComponent},
+		Create: createUpgradePlans,
 	},
 }
 

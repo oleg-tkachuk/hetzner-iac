@@ -49,9 +49,11 @@ SSH and no provider beyond the existing ones is added.
   service, which 20-network-policy already closes to pods by default.
 - User data changes are ignored after a node exists. A K3s configuration
   change reaches a node only through a deliberate replacement.
-- Upgrades (system-upgrade-controller), etcd snapshots (`k3s etcd-snapshot`)
-  and replacing the first control-plane node of a running cluster are not
-  built yet. Until they are, the Talos tier is the one to run production on.
+- Upgrades run through system-upgrade-controller, which 10-node-platform
+  installs on K3s from the release the tier publishes as `k3sVersion`
+  (contract v6). Etcd snapshots (`k3s etcd-snapshot`) and replacing the first
+  control-plane node of a running cluster are not built yet. Until they are,
+  the Talos tier is the one to run production on.
 
 ## To revisit
 
