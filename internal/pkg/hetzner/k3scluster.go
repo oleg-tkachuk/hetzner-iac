@@ -58,7 +58,7 @@ type K3sClusterArgs struct {
 type k3sPlan struct {
 	topology   *clusterspec.Topology
 	base       foundation
-	token      pulumi.StringOutput
+	tokens     pulumi.StringArrayOutput
 	secrets    pulumi.StringOutput
 	firstIP    string
 	apiHost    string
@@ -194,12 +194,17 @@ func newK3sPlan(ctx *pulumi.Context, name string, args *K3sClusterArgs, parent p
 		apiSANs = []string{apiHost}
 	}
 
-	token, err := random.NewRandomPassword(ctx, name+"-k3s-token", &random.RandomPasswordArgs{
-		Length:  pulumi.Int(k3sTokenLength),
-		Special: pulumi.Bool(false),
-	}, parent, pulumi.Protect(true))
+	// Two tokens, because a worker must not hold what admits a server: the
+	// server token joins the control plane and decrypts the bootstrap data,
+	// the CA keys included. Workers get the agent token only.
+	token, err := newK3sToken(ctx, name+"-k3s-token", parent)
 	if err != nil {
-		return k3sPlan{}, fmt.Errorf("k3s token: %w", err)
+		return k3sPlan{}, err
+	}
+
+	agentToken, err := newK3sToken(ctx, name+"-k3s-agent-token", parent)
+	if err != nil {
+		return k3sPlan{}, err
 	}
 
 	placementGroup, err := hcloud.NewPlacementGroup(ctx, name+"-control-plane", &hcloud.PlacementGroupArgs{
@@ -219,7 +224,7 @@ func newK3sPlan(ctx *pulumi.Context, name string, args *K3sClusterArgs, parent p
 	return k3sPlan{
 		topology:   topology,
 		base:       base,
-		token:      token.Result,
+		tokens:     pulumi.StringArray{token.Result, agentToken.Result}.ToStringArrayOutput(),
 		secrets:    secrets,
 		firstIP:    firstIP,
 		apiHost:    apiHost,
@@ -284,18 +289,19 @@ func newK3sServers(ctx *pulumi.Context, plan k3sPlan) ([]controlPlaneNode, error
 			joinURL = clusterspec.APIURL(plan.firstIP)
 		}
 
-		spec.userData = k3sUserData(plan, func(token, bundle, publicIP string) (clusterspec.K3sNodeArgs, error) {
+		spec.userData = k3sUserData(plan, func(tokens k3sTokens, bundle, publicIP string) (clusterspec.K3sNodeArgs, error) {
 			node := clusterspec.K3sNodeArgs{
-				Topology:  topology,
-				Hostname:  hostname,
-				PrivateIP: privateIP,
-				PublicIP:  publicIP,
-				Server:    true,
-				Init:      init,
-				JoinURL:   joinURL,
-				Token:     token,
-				APISANs:   plan.apiSANs,
-				Taints:    taints,
+				Topology:   topology,
+				Hostname:   hostname,
+				PrivateIP:  privateIP,
+				PublicIP:   publicIP,
+				Server:     true,
+				Init:       init,
+				JoinURL:    joinURL,
+				Token:      tokens.server,
+				AgentToken: tokens.agent,
+				APISANs:    plan.apiSANs,
+				Taints:     taints,
 			}
 
 			if init {
@@ -361,13 +367,13 @@ func newK3sWorkers(ctx *pulumi.Context, plan k3sPlan) ([]*hcloud.Server, error) 
 				publicIPv4: topology.PublicIPv4Enabled(),
 			}
 
-			spec.userData = k3sUserData(plan, func(token, _, _ string) (clusterspec.K3sNodeArgs, error) {
+			spec.userData = k3sUserData(plan, func(tokens k3sTokens, _, _ string) (clusterspec.K3sNodeArgs, error) {
 				return clusterspec.K3sNodeArgs{
 					Topology:  topology,
 					Hostname:  hostname,
 					PrivateIP: privateIP,
 					JoinURL:   clusterspec.APIURL(plan.apiHost),
-					Token:     token,
+					Token:     tokens.agent,
 					Labels:    labels,
 					Taints:    taints,
 				}, nil
@@ -390,12 +396,16 @@ func newK3sWorkers(ctx *pulumi.Context, plan k3sPlan) ([]*hcloud.Server, error) 
 // token, and on the first server the CA keys.
 func k3sUserData(
 	plan k3sPlan,
-	node func(token, bundle, publicIP string) (clusterspec.K3sNodeArgs, error),
+	node func(tokens k3sTokens, bundle, publicIP string) (clusterspec.K3sNodeArgs, error),
 	publicIP pulumi.StringOutput,
 ) pulumi.StringOutput {
-	return pulumix.Cast[pulumi.StringOutput](pulumix.Apply3Err(plan.token, plan.secrets, publicIP,
-		func(token, bundle, address string) (string, error) {
-			args, err := node(token, bundle, address)
+	return pulumix.Cast[pulumi.StringOutput](pulumix.Apply3Err(plan.tokens, plan.secrets, publicIP,
+		func(tokens []string, bundle, address string) (string, error) {
+			if len(tokens) != 2 {
+				return "", fmt.Errorf("k3s tokens: want the server and the agent token, got %d", len(tokens))
+			}
+
+			args, err := node(k3sTokens{server: tokens[0], agent: tokens[1]}, bundle, address)
 			if err != nil {
 				return "", err
 			}
@@ -423,6 +433,26 @@ func k3sOperatorAccess(
 	}
 
 	return addresses, kubeconfig, nil
+}
+
+// k3sTokens are the two join tokens: the server token for the control plane
+// and the agent token for workers.
+type k3sTokens struct {
+	server string
+	agent  string
+}
+
+// newK3sToken is one protected join token.
+func newK3sToken(ctx *pulumi.Context, name string, parent pulumi.ResourceOption) (*random.RandomPassword, error) {
+	token, err := random.NewRandomPassword(ctx, name, &random.RandomPasswordArgs{
+		Length:  pulumi.Int(k3sTokenLength),
+		Special: pulumi.Bool(false),
+	}, parent, pulumi.Protect(true))
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", name, err)
+	}
+
+	return token, nil
 }
 
 // k3sKubeconfig is the admin kubeconfig: the bundle's server CA and admin
