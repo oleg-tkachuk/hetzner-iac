@@ -30,6 +30,10 @@ const DefaultDistribution = DistributionTalos
 // counterpart of ClusterDir, holding its own cluster.<stack>.yaml files.
 const K3sClusterDir = "infra/cluster-k3s"
 
+// K3sClusterResourceType is the component a K3s cluster tier registers: what
+// tells the policy pack a stack holds a K3s cluster rather than a Talos one.
+const K3sClusterResourceType = Name + ":cluster:K3sCluster"
+
 // DefaultK3sImage is the stock Hetzner image a K3s node boots. K3s installs on
 // a general-purpose OS through cloud-init, so there is nothing to bake.
 const DefaultK3sImage = "ubuntu-24.04"

@@ -426,6 +426,24 @@ func TestClusterTier_WantsExactlyOneSecretsBundle(t *testing.T) {
 	assert.Contains(t, two[0].message, "holds 2 Talos secrets bundles")
 }
 
+func TestClusterTier_K3sWantsNoBundleAndAProtectedToken(t *testing.T) {
+	t.Parallel()
+
+	k3s := []policyx.AnalyzerResource{
+		clusterResource(clusterspec.K3sClusterResourceType, "cluster", false, nil),
+		clusterResource(typeRandomPassword, "token", true, nil),
+		clusterResource(typeHcloudServer, "cp-0", true, controlPlaneLabels()),
+	}
+
+	assert.Empty(t, clusterTierViolations(k3s), "a K3s tier holds no Talos bundle")
+
+	k3s[1].Options.Protect = false
+
+	found := clusterTierViolations(k3s)
+	require.Len(t, found, 1)
+	assert.Contains(t, found[0].message, "join token is not protected")
+}
+
 func TestClusterTier_IgnoresStacksWithNoServers(t *testing.T) {
 	t.Parallel()
 

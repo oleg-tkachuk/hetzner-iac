@@ -44,7 +44,7 @@ var checkTools = []string{
 // library modules that act on live servers and the local taskfiles that
 // describe a cluster and the tiers beside it. Taskfile.dev.yaml reaches them
 // all through `iac:`.
-var rootIncludes = []string{"hcloud", "helm", "backup", "cluster", "platform", "policy"}
+var rootIncludes = []string{"hcloud", "helm", "backup", "cluster", "cluster-k3s", "platform", "policy"}
 
 // TestRootTaskfile_HoldsNoCheck keeps the rule that put these two files apart
 // from eroding back into one.

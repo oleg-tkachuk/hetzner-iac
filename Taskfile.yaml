@@ -151,6 +151,7 @@ vars:
   # Held equal to the directories by TestTiers_MatchTheDirectories.
   TIERS: >-
     cluster
+    cluster-k3s
     backup
 
 includes:
@@ -202,6 +203,7 @@ includes:
   # platform's ordered walk.
   backup: { taskfile: tasks/backup.task.yaml, dir: . }
   cluster: { taskfile: tasks/cluster.task.yaml, dir: . }
+  cluster-k3s: { taskfile: tasks/cluster-k3s.task.yaml, dir: . }
   platform: { taskfile: tasks/platform.task.yaml, dir: . }
   policy: { taskfile: tasks/policy.task.yaml, dir: . }
 
