@@ -32,7 +32,7 @@ place of `talos`:
 
 | Field | Is |
 |-------|-----|
-| `k3s.version` | the K3s release, e.g. `v1.37.1+k3s1`; it fixes `kubernetes.version`, which may only repeat it |
+| `k3s.version` | the K3s release, e.g. `v1.37.1+k3s1`; it fixes `kubernetes.version`, which may only repeat it. Changing it upgrades running nodes: see [Upgrades](#upgrades) |
 | `k3s.architecture` | `x86` or `arm`, which picks the default server types |
 | `k3s.image` | the Hetzner OS image; default `debian-13` |
 
@@ -50,10 +50,38 @@ and has no other route out.
 | CoreDNS forwards to | the resolver Talos runs on the node | Hetzner's resolvers, allowed by address in 20-network-policy |
 | Disabled in the distribution | kube-proxy | kube-proxy, flannel, Traefik, servicelb, local-storage, metrics-server, the cloud controller |
 
-Not built yet: upgrades, etcd snapshots, and replacing the first
-control-plane node of a running multi-node cluster — its user data forms a
-new cluster. A configuration change reaches a node only when it is replaced:
-user data changes are ignored once the server exists.
+Not built yet: etcd snapshots, and replacing the first control-plane node of
+a running multi-node cluster — its user data forms a new cluster. A
+configuration change other than the release reaches a node only when it is
+replaced: user data changes are ignored once the server exists.
+
+## Upgrades
+
+On K3s, 10-node-platform installs
+[system-upgrade-controller](https://github.com/rancher/system-upgrade-controller)
+(vendored, v0.21.1) and two Plans for the release the cluster tier publishes
+as `k3sVersion`. To move the cluster to a new release:
+
+```bash
+# set k3s.version in infra/cluster-k3s/cluster.dev.yaml, e.g. v1.37.2+k3s1
+task cluster-k3s:apply stack=dev         # republishes k3sVersion; nodes untouched
+task platform:apply stack=dev layer=10-node-platform
+kubectl -n system-upgrade get plans,jobs -w
+```
+
+| Plan | Nodes | How |
+|------|-------|-----|
+| `k3s-server` | `node-role.kubernetes.io/control-plane=true` | one at a time, cordoned, not drained |
+| `k3s-agent` | every other node | one at a time, drained, only after `k3s-server` is complete |
+
+Each Job runs `rancher/k3s-upgrade` at the release's tag, `+` spelled `-`,
+which swaps the binary and restarts K3s on its node. A node created later
+installs the same release from its user data, so the topology stays the one
+place the release is written. Kubernetes moves one minor version at a time:
+step through each minor rather than skipping one.
+
+The Plans only move forward. To go back, set the old release and replace the
+nodes; K3s does not support downgrading a datastore in place.
 
 The admin certificate in the kubeconfig is valid for a year. Renew it with
 the same CAs:

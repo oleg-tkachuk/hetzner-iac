@@ -36,6 +36,18 @@ var vendored = []struct {
 			"v0.12.0/deploy/standalone-install.yaml",
 		digest: "3ec71eeb521b1f32b015f3d9a8972744dbcfabae0b7cc73c1856a5abdb3fa776",
 	},
+	{
+		path: "../../layers/10-node-platform/manifests/system-upgrade-controller.yaml",
+		url: "https://github.com/rancher/system-upgrade-controller/releases/download/" +
+			"v0.21.1/system-upgrade-controller.yaml",
+		digest: "8d3cd1e6cd20776eeef4efde75f5fe5d84c9620921f2699358c485918644a38b",
+	},
+	{
+		path: "../../layers/10-node-platform/manifests/system-upgrade-controller-crd.yaml",
+		url: "https://github.com/rancher/system-upgrade-controller/releases/download/" +
+			"v0.21.1/crd.yaml",
+		digest: "606b3b4be26069bc5bb9b9d1ddce43138b60f35b7f4285b490e341ea68595f95",
+	},
 }
 
 // TestVendored_MatchesItsRecordedDigest is the half that needs no network, and
