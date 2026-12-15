@@ -62,7 +62,7 @@ func (r *Runner) HcloudToken() pulumi.StringOutput {
 			if token == "" {
 				return "", fmt.Errorf(
 					"the cluster stack exports an empty %q. Either set it there and apply the tier:\n"+
-						"  pulumi -C infra/cluster config set --secret hcloud:token <token>\n"+
+						"  pulumi -C infra/cluster-k8s config set --secret hcloud:token <token>\n"+
 						"or give this layer its own:\n"+
 						"  pulumi config set --secret %s <token>",
 					clusterref.OutputHcloudToken, override)

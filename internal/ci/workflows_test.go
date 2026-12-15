@@ -44,8 +44,8 @@ const relativeGoRun = "go run ./"
 //
 // `go run ./tools/stack` is correct in a step that runs at the repository
 // root and wrong in one that sets working-directory: under
-// infra/cluster it resolves to infra/cluster/tools/stack, and Go's answer is
-// `stat .../infra/cluster/tools/stack: directory not found`. It failed the
+// infra/cluster-k8s it resolves to infra/cluster-k8s/tools/stack, and Go's answer is
+// `stat .../infra/cluster-k8s/tools/stack: directory not found`. It failed the
 // drift-detection workflow in exactly that way.
 //
 // Neither actionlint nor a compiler sees it: the path is a string until the
@@ -300,7 +300,7 @@ func TestCI_ClassifiesDocumentationAsInert(t *testing.T) {
 		"tasks/platform.task.yaml":                       false,
 		"layers/20-network-policy/Pulumi.yaml":           false,
 		"layers/20-network-policy/manifests/10-dns.yaml": false,
-		"infra/cluster/cluster.example.yaml":             false,
+		"infra/cluster-k8s/cluster.example.yaml":             false,
 		".github/workflows/ci.yaml":                      false,
 		".github/actions/setup-go/action.yml":            false,
 		".checkov.yaml":                                  false,

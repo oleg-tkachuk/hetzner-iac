@@ -3,7 +3,7 @@
 Reports every tier's and every layer's Pulumi stack for one environment.
 
 ```bash
-go run ./tools/stackstatus --stack dev infra/cluster infra/backup layers/10-node-platform …
+go run ./tools/stackstatus --stack dev infra/cluster-k8s infra/backup layers/10-node-platform …
 ```
 
 Per stack: the last operation and its result, when and how long it ran, what

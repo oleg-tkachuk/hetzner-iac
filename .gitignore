@@ -23,9 +23,9 @@ bin/
 #
 # TestGitignore_CoversEveryBinaryName derives it from the tree, because a
 # hand-maintained list went stale three times: twice for a new tool, and once
-# for infra/cluster, whose binary is called `cluster` and was never listed.
+# for the cluster tier, whose binary was called `cluster` and was never listed.
 /charts
-/cluster
+/cluster-k8s
 /cluster-k3s
 /etcd
 /golangci
@@ -94,8 +94,8 @@ talosconfig
 # Stack topologies. Kept local: adminCIDRs is the operator's own egress
 # address, and this repository is public. cluster.example.yaml is the committed
 # template — copy it to cluster.<stack>.yaml.
-infra/cluster/cluster.*.yaml
-!infra/cluster/cluster.example.yaml
+infra/cluster-k8s/cluster.*.yaml
+!infra/cluster-k8s/cluster.example.yaml
 
 # docs/ is published — the README maps to it. One thing stays internal:
 # BACKLOG.md is planning, not documentation. The records under adr/ are

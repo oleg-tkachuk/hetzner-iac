@@ -54,7 +54,7 @@ const (
 )
 
 // defaultDir is where the committed topologies live.
-const defaultDir = "infra/cluster"
+const defaultDir = "infra/cluster-k8s"
 
 // run validates the topologies under the given directories, or with
 // `get <field> <file>` prints one value from a topology. invalid reports that

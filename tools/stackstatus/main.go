@@ -6,7 +6,7 @@
 // references this environment's cluster, and whether the contract they were
 // applied against is the one the cluster publishes.
 //
-//	stackstatus --stack dev infra/cluster infra/backup layers/10-node-platform …
+//	stackstatus --stack dev infra/cluster-k8s infra/backup layers/10-node-platform …
 //
 // The projects are arguments, in the order to print them, so the layer order
 // stays the one Taskfile.yaml's LAYERS holds rather than a second copy here.
@@ -356,7 +356,7 @@ func readState(ctx context.Context, workspace projectWorkspace, stack string, re
 // it was not written for rather than misreading one.
 //
 // Schema v4 is v3's document plus a list of the features the stack uses, and
-// the engine writes it as soon as one is: infra/cluster went to v4 the first
+// the engine writes it as soon as one is: infra/cluster-k8s went to v4 the first
 // time it applied with ReplaceWith, and from then on this report could not
 // read the cluster at all. So v4 is read like v3 once every feature it names
 // is one readableFeatures has been checked against.

@@ -5,7 +5,7 @@ baseline configuration for the pinned version, applies the patches this
 repository produces, and runs `talosctl validate`.
 
 ```bash
-go run ./tools/talos [dir]   # default: infra/cluster
+go run ./tools/talos [dir]   # default: infra/cluster-k8s
 ```
 
 The unit tests in [internal/pkg/clusterspec](../../internal/pkg/clusterspec) prove the patches

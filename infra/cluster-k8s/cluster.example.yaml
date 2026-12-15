@@ -1,6 +1,6 @@
 # yaml-language-server: $schema=./cluster.schema.json
 #
-# The template. Copy it to cluster.<stack>.yaml — the file infra/cluster loads
+# The template. Copy it to cluster.<stack>.yaml — the file infra/cluster-k8s loads
 # — and edit adminCIDRs. This one is committed and the stack files are not:
 # adminCIDRs is an operator's own egress address, and this repository is
 # public.

@@ -57,7 +57,7 @@ vars:
 
   # Stack selects the environment. Every cluster and layer task takes it, and
   # nothing else about a deployment is a parameter: where a cluster lives and
-  # how it is shaped comes from infra/cluster/cluster.<stack>.yaml, which is
+  # how it is shaped comes from infra/cluster-k8s/cluster.<stack>.yaml, which is
   # committed.
   #
   #   task cluster:apply stack=dev
@@ -71,7 +71,7 @@ vars:
         task {{.TASK}} stack=dev
 
     The stack names both the Pulumi stack and
-    infra/cluster/cluster.<stack>.yaml, which is where everything about that
+    infra/cluster-k8s/cluster.<stack>.yaml, which is where everything about that
     cluster is described.
 
   # The tiers take no target=, and Task drops a variable a task does not read
@@ -106,7 +106,7 @@ vars:
         task {{.TASK}} stack=dev layer=40-ingress
 
     `task platform:layers` prints the layers. The stack names both the Pulumi
-    stack and infra/cluster/cluster.<stack>.yaml, which is where everything
+    stack and infra/cluster-k8s/cluster.<stack>.yaml, which is where everything
     about that cluster is described.
 
   # Status markers, the same vocabulary internal/pkg/pulumilog prints from Go and the
@@ -150,7 +150,7 @@ vars:
   # not a second hand-maintained copy of what infra/ holds.
   # Held equal to the directories by TestTiers_MatchTheDirectories.
   TIERS: >-
-    cluster
+    cluster-k8s
     cluster-k3s
     backup
 
@@ -171,7 +171,7 @@ includes:
       # through the real parser rather than grepped out of the yaml: an empty
       # selector matches every server in the project, which for a power
       # command is the difference between one cluster and all of them.
-      HCLOUD_SELECTOR_CMD: 'printf "%s\n" "cluster=$(go run ./tools/topology get cluster-name infra/cluster/cluster.{{.stack}}.yaml)"'
+      HCLOUD_SELECTOR_CMD: 'printf "%s\n" "cluster=$(go run ./tools/topology get cluster-name infra/cluster-k8s/cluster.{{.stack}}.yaml)"'
       # The token out of the encrypted stack config, the same resolution every
       # other task here uses.
       HCLOUD_TOKEN_CMD: 'go run ./tools/token {{.stack}}'

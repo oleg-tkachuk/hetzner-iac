@@ -463,7 +463,7 @@ const serverURN = "urn:pulumi:dev::cluster::hcloud:index/server:Server::cp-3"
 func TestRecovery(t *testing.T) {
 	t.Parallel()
 
-	project := stackstatus.Project{Name: "cluster", Dir: "infra/cluster", HasStack: true}
+	project := stackstatus.Project{Name: "cluster", Dir: "infra/cluster-k8s", HasStack: true}
 
 	assert.Empty(t, stackstatus.Recovery(project, "dev"), "nothing interrupted, nothing to say")
 
@@ -472,9 +472,9 @@ func TestRecovery(t *testing.T) {
 
 	assert.Contains(t, text, "recover cluster — 2 pending operation(s)")
 	assert.Contains(t, text, serverURN, "each create is named, so it can be looked up")
-	assert.Contains(t, text, "pulumi -C infra/cluster --stack dev refresh --import-pending-creates <urn> <id>")
-	assert.Contains(t, text, "pulumi -C infra/cluster --stack dev refresh --clear-pending-creates")
-	assert.Contains(t, text, "1 interrupted update(s) or delete(s) clear on: pulumi -C infra/cluster --stack dev refresh")
+	assert.Contains(t, text, "pulumi -C infra/cluster-k8s --stack dev refresh --import-pending-creates <urn> <id>")
+	assert.Contains(t, text, "pulumi -C infra/cluster-k8s --stack dev refresh --clear-pending-creates")
+	assert.Contains(t, text, "1 interrupted update(s) or delete(s) clear on: pulumi -C infra/cluster-k8s --stack dev refresh")
 
 	project.State = stackstatus.State{PendingOperations: 1}
 	text = strings.Join(stackstatus.Recovery(project, "dev"), "\n")
@@ -493,7 +493,7 @@ func TestRender_ShowsRecoveryUnderTheTable(t *testing.T) {
 	var out strings.Builder
 
 	projects := []stackstatus.Project{{
-		Name: "cluster", Dir: "infra/cluster", IsCluster: true, HasStack: true,
+		Name: "cluster", Dir: "infra/cluster-k8s", IsCluster: true, HasStack: true,
 		State: stackstatus.State{PendingOperations: 1, PendingCreates: []string{serverURN}},
 	}}
 

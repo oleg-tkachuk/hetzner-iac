@@ -607,7 +607,7 @@ jobs:
       # Every committed topology must load, default and validate. A cluster
       # file that only fails at `pulumi up` has already cost an operator a
       # round trip.
-      - run: go run ./tools/topology infra/cluster
+      - run: go run ./tools/topology infra/cluster-k8s
       # Validate the machine-config patches against Talos itself. The talosctl
       # version is read from the topology rather than pinned here, because a
       # mismatched binary reports conflicts that will not happen on the cluster
@@ -618,14 +618,14 @@ jobs:
           # Read through the real parser, not a grep: the first version of this
           # used `grep -A6` and broke the moment the comment above the field
           # grew, leaving the version empty and the download URL malformed.
-          version="$(go run ./tools/topology get talos-version infra/cluster/cluster.example.yaml)"
+          version="$(go run ./tools/topology get talos-version infra/cluster-k8s/cluster.example.yaml)"
           test -n "$version"
           curl -sSfL -o "${RUNNER_TEMP}/talosctl" \
             "https://github.com/siderolabs/talos/releases/download/${version}/talosctl-linux-amd64"
           chmod +x "${RUNNER_TEMP}/talosctl"
           printf '%s\n' "${RUNNER_TEMP}" >>"$GITHUB_PATH"
       - name: Talos machine config
-        run: go run ./tools/talos infra/cluster
+        run: go run ./tools/talos infra/cluster-k8s
 
   # Extracted into its own workflow so it can ALSO run on a schedule: a CVE
   # published today makes yesterday's green commit vulnerable, and a gate that

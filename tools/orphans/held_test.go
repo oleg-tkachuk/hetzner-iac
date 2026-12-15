@@ -49,7 +49,7 @@ func TestReadHeld_EveryStackOfEveryDirectory(t *testing.T) {
 
 	current := apitype.DeploymentSchemaVersionCurrent
 	open := openFakes(map[string]fakeStates{
-		"infra/cluster": {
+		"infra/cluster-k8s": {
 			order: []string{"dev", "prod"},
 			states: map[string]apitype.UntypedDeployment{
 				"dev":  deployment(t, current, res(typeServer, "1")),
@@ -64,7 +64,7 @@ func TestReadHeld_EveryStackOfEveryDirectory(t *testing.T) {
 		},
 	})
 
-	held, err := readHeld(t.Context(), []string{"infra/cluster", "layers/10-node-platform", "infra/backup"}, open)
+	held, err := readHeld(t.Context(), []string{"infra/cluster-k8s", "layers/10-node-platform", "infra/backup"}, open)
 
 	require.NoError(t, err)
 	assert.Equal(t, 3, held.Stacks)
@@ -85,25 +85,25 @@ func TestReadHeld_Refuses(t *testing.T) {
 		want      string
 	}{
 		{"an unopenable directory", "elsewhere", fakeStates{}, "elsewhere: boom"},
-		{"an unlistable backend", "infra/cluster", fakeStates{listErr: errBoom}, "infra/cluster: list stacks: boom"},
+		{"an unlistable backend", "infra/cluster-k8s", fakeStates{listErr: errBoom}, "infra/cluster-k8s: list stacks: boom"},
 		{
-			"an unexportable stack", "infra/cluster",
+			"an unexportable stack", "infra/cluster-k8s",
 			fakeStates{order: []string{"dev"}, states: one, exportErr: errBoom},
-			"infra/cluster: export dev: boom",
+			"infra/cluster-k8s: export dev: boom",
 		},
 		{
-			"an unreadable state", "infra/cluster",
+			"an unreadable state", "infra/cluster-k8s",
 			fakeStates{order: []string{"dev"}, states: map[string]apitype.UntypedDeployment{
 				"dev": deployment(t, apitype.DeploymentSchemaVersionLatest+1),
 			}},
-			"infra/cluster: dev: state schema version",
+			"infra/cluster-k8s: dev: state schema version",
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 
 			_, err := readHeld(t.Context(), []string{tc.dir}, openFakes(map[string]fakeStates{
-				"infra/cluster": tc.workspace,
+				"infra/cluster-k8s": tc.workspace,
 			}))
 
 			require.Error(t, err)

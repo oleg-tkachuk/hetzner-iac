@@ -119,7 +119,7 @@ const (
 //
 // Three tests hold it, all in internal/ci because they cross packages: it is
 // a member of hetzner.Locations, it is what the JSON schema's enum accepts,
-// and it is what infra/cluster/cluster.example.yaml actually names — the
+// and it is what infra/cluster-k8s/cluster.example.yaml actually names — the
 // committed cluster config, which is where a location comes from.
 //
 // Nothing in production reads it. The real location travels
@@ -131,7 +131,7 @@ const ProbeLocation = "hel1"
 // Declared is every output the cluster tier must export, in one list so the
 // producer and the consumer cannot drift apart. A constant added above without
 // a line here fails TestDeclared_ListsEveryOutputConstant; a line here the
-// tier does not export fails infra/cluster's
+// tier does not export fails infra/cluster-k8s's
 // TestExports_CoverEveryDeclaredOutput. Either way a test rather than an
 // apply.
 var Declared = []string{

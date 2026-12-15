@@ -21,7 +21,7 @@ var varReference = regexp.MustCompile(`\{\{[^}]*\.([A-Za-z_][A-Za-z0-9_]*)`)
 //
 // Task renders a file's vars top to bottom. A variable that references one
 // declared further down gets that one rendered without the CLI's variables,
-// silently: cluster:etcd:restore built `infra/cluster/cluster..yaml`, because
+// silently: cluster:etcd:restore built `infra/cluster-k8s/cluster..yaml`, because
 // _CL_CONTROL_PLANE named _CL_CLUSTER_NAME forty lines before it was declared,
 // and the restore stopped at the topology read — before it wiped anything,
 // which is the only reason that was cheap to find.

@@ -518,7 +518,7 @@ func TestEveryTopologyPresentPinsKubernetes(t *testing.T) {
 	//
 	// Globbed: only cluster.example.yaml is committed, and a working copy also
 	// has the stack files it was copied into.
-	paths, err := filepath.Glob(filepath.Join("..", "..", "..", "infra", "cluster", "cluster.*.yaml"))
+	paths, err := filepath.Glob(filepath.Join("..", "..", "..", "infra", "cluster-k8s", "cluster.*.yaml"))
 	require.NoError(t, err)
 	require.NotEmpty(t, paths)
 
