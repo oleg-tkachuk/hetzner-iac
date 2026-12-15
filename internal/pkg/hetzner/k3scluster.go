@@ -304,13 +304,15 @@ func newK3sServers(ctx *pulumi.Context, plan k3sPlan) ([]controlPlaneNode, error
 				Taints:     taints,
 			}
 
-			if init {
-				secrets, parseErr := clusterspec.ParseK3sSecrets(bundle)
-				if parseErr != nil {
-					return node, parseErr
-				}
+			secrets, parseErr := clusterspec.ParseK3sSecrets(bundle)
+			if parseErr != nil {
+				return node, parseErr
+			}
 
+			if init {
 				node.Secrets = secrets
+			} else {
+				node.ServerCACert = secrets.ServerCA.Cert
 			}
 
 			return node, nil
@@ -367,15 +369,21 @@ func newK3sWorkers(ctx *pulumi.Context, plan k3sPlan) ([]*hcloud.Server, error) 
 				publicIPv4: topology.PublicIPv4Enabled(),
 			}
 
-			spec.userData = k3sUserData(plan, func(tokens k3sTokens, _, _ string) (clusterspec.K3sNodeArgs, error) {
+			spec.userData = k3sUserData(plan, func(tokens k3sTokens, bundle, _ string) (clusterspec.K3sNodeArgs, error) {
+				secrets, parseErr := clusterspec.ParseK3sSecrets(bundle)
+				if parseErr != nil {
+					return clusterspec.K3sNodeArgs{}, parseErr
+				}
+
 				return clusterspec.K3sNodeArgs{
-					Topology:  topology,
-					Hostname:  hostname,
-					PrivateIP: privateIP,
-					JoinURL:   clusterspec.APIURL(plan.apiHost),
-					Token:     tokens.agent,
-					Labels:    labels,
-					Taints:    taints,
+					Topology:     topology,
+					Hostname:     hostname,
+					PrivateIP:    privateIP,
+					JoinURL:      clusterspec.APIURL(plan.apiHost),
+					Token:        tokens.agent,
+					ServerCACert: secrets.ServerCA.Cert,
+					Labels:       labels,
+					Taints:       taints,
 				}, nil
 			}, pulumi.String("").ToStringOutput())
 

@@ -1,6 +1,8 @@
 package clusterspec_test
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"strings"
 	"testing"
 	"time"
@@ -13,10 +15,15 @@ import (
 	"github.com/oleg-tkachuk/hetzner-iac/internal/pkg/clusterspec/clusterspectest"
 )
 
+// serverCA stands in for the server CA PEM: the token hashes its bytes as
+// given, so any fixed text proves the format.
+const serverCA = "-----BEGIN CERTIFICATE-----\nfixture\n-----END CERTIFICATE-----\n"
+
 type userData struct {
 	WriteFiles []struct {
-		Path    string `json:"path"`
-		Content string `json:"content"`
+		Path        string `json:"path"`
+		Permissions string `json:"permissions"`
+		Content     string `json:"content"`
 	} `json:"write_files"`
 	RunCmd []string `json:"runcmd"`
 }
@@ -88,9 +95,32 @@ func TestK3sUserData_InitServerFormsTheClusterWithTheGivenCAs(t *testing.T) {
 	assert.Contains(t, paths, "/var/lib/rancher/k3s/server/tls/server-ca.key")
 	assert.Contains(t, paths, "/var/lib/rancher/k3s/server/tls/etcd/peer-ca.crt")
 	assert.Contains(t, paths, "/etc/rancher/k3s/audit-policy.yaml")
-	require.Len(t, document.RunCmd, 1)
-	assert.Contains(t, document.RunCmd[0], "v1.37.1%2Bk3s1/install.sh", "the installer is pinned to the release")
-	assert.Contains(t, document.RunCmd[0], "INSTALL_K3S_EXEC='server'")
+	assert.Equal(t, "token", config["token"], "the init node has no CA to pin yet: it is the CA")
+
+	install := installScript(t, document)
+	assert.Contains(t, install, "v1.37.1%2Bk3s1/install.sh", "the installer is pinned to the release")
+	assert.Contains(t, install, "INSTALL_K3S_EXEC='server'")
+	assert.Contains(t, install, "sleep ", "a failed first-boot install is retried")
+}
+
+// installScript is the first-boot install the user data runs, checked to be
+// the only command.
+func installScript(t *testing.T, document userData) string {
+	t.Helper()
+
+	require.Equal(t, []string{"/usr/local/sbin/k3s-first-boot"}, document.RunCmd)
+
+	for _, file := range document.WriteFiles {
+		if file.Path == document.RunCmd[0] {
+			assert.Equal(t, "0700", file.Permissions)
+
+			return file.Content
+		}
+	}
+
+	require.Fail(t, "the install script is not among the files")
+
+	return ""
 }
 
 func TestK3sUserData_JoiningNodesCarryNoCAKeys(t *testing.T) {
@@ -98,13 +128,14 @@ func TestK3sUserData_JoiningNodesCarryNoCAKeys(t *testing.T) {
 
 	topology := clusterspectest.MustParse(t, clusterspectest.ValidK3s)
 	document, config := renderNode(t, clusterspec.K3sNodeArgs{
-		Topology:  topology,
-		Hostname:  "platform-k3s-worker-0",
-		PrivateIP: "10.0.1.42",
-		JoinURL:   "https://10.0.1.40:6443",
-		Token:     "agent-token",
-		Labels:    map[string]string{"pool": "worker"},
-		Taints:    []string{"gpu=true:NoSchedule"},
+		Topology:     topology,
+		Hostname:     "platform-k3s-worker-0",
+		PrivateIP:    "10.0.1.42",
+		JoinURL:      "https://10.0.1.40:6443",
+		Token:        "agent-token",
+		ServerCACert: serverCA,
+		Labels:       map[string]string{"pool": "worker"},
+		Taints:       []string{"gpu=true:NoSchedule"},
 	})
 
 	assert.Equal(t, "https://10.0.1.40:6443", config["server"])
@@ -113,11 +144,15 @@ func TestK3sUserData_JoiningNodesCarryNoCAKeys(t *testing.T) {
 	assert.NotContains(t, config, "tls-san", "an agent serves no API")
 	assert.NotContains(t, config, "agent-token")
 
+	sum := sha256.Sum256([]byte(serverCA))
+	assert.Equal(t, "K10"+hex.EncodeToString(sum[:])+"::node:agent-token", config["token"],
+		"the token pins the server CA, so the agent refuses any other server")
+
 	for _, file := range document.WriteFiles {
 		assert.NotContains(t, file.Path, "/server/tls/", "only the init node is given the CAs")
 	}
 
-	assert.Contains(t, document.RunCmd[0], "INSTALL_K3S_EXEC='agent'")
+	assert.Contains(t, installScript(t, document), "INSTALL_K3S_EXEC='agent'")
 }
 
 func TestK3sUserData_RefusesWhatCannotBoot(t *testing.T) {
@@ -130,6 +165,7 @@ func TestK3sUserData_RefusesWhatCannotBoot(t *testing.T) {
 		"init without CA":            {Topology: topology, Hostname: "a", PrivateIP: "10.0.1.2", Token: "t", AgentToken: "a", Server: true, Init: true},
 		"server without agent token": {Topology: topology, Hostname: "a", PrivateIP: "10.0.1.2", Token: "t", Server: true, JoinURL: "https://x"},
 		"agent with agent token":     {Topology: topology, Hostname: "a", PrivateIP: "10.0.1.2", Token: "t", AgentToken: "a", JoinURL: "https://x"},
+		"join without CA":            {Topology: topology, Hostname: "a", PrivateIP: "10.0.1.2", Token: "t", JoinURL: "https://x"},
 		"join without URL":           {Topology: topology, Hostname: "a", PrivateIP: "10.0.1.2", Token: "t"},
 		"talos topology":             {Topology: clusterspectest.MustParseValid(t), Hostname: "a", PrivateIP: "10.0.1.2", Token: "t", JoinURL: "https://x"},
 	} {

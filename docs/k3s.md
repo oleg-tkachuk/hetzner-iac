@@ -17,7 +17,13 @@ task cluster-k3s:kubeconfig stack=dev
 
 Then point each layer's `clusterStackRef` at `<org>/hetzner-cluster-k3s/dev`
 and apply the layers as for Talos. K3s installs on first boot, so the API
-answers a few minutes after the apply returns.
+answers a few minutes after the apply returns. The install retries for about
+ten minutes; a node that still has no K3s logs
+`k3s install failed` to `/var/log/cloud-init-output.log`, and only
+`pulumi up --replace` re-runs it, since user data is ignored after creation.
+
+Joining nodes carry their token in K3s's secure form, `K10<CA hash>::…`, so a
+node refuses any server that does not present the cluster's own server CA.
 
 ## The topology
 
