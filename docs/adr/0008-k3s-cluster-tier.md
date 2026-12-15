@@ -43,8 +43,9 @@ SSH and no provider beyond the existing ones is added.
 
 - Every layer, chart, policy and CI gate serves both distributions, and a
   change to one reaches the other in the same commit.
-- The user data carries the join token on every node and the CA keys on the
-  first server. It is readable from the node through the Hetzner metadata
+- The user data carries a join token on every node and the CA keys on the
+  first server. Workers get the agent token only; the server token, which
+  admits a server and decrypts the bootstrap data, stays on the control plane. It is readable from the node through the Hetzner metadata
   service, which 20-network-policy already closes to pods by default.
 - User data changes are ignored after a node exists. A K3s configuration
   change reaches a node only through a deliberate replacement.

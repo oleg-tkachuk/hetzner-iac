@@ -90,6 +90,8 @@ func TestNewK3sCluster_CreatesEveryNodeFromTheStockImage(t *testing.T) {
 	require.Len(t, servers, topology.ControlPlane.Count+topology.TotalWorkers())
 
 	inits := 0
+	serverToken := testK3sToken + "-test-k3s-token"
+	agentToken := testK3sToken + "-test-k3s-agent-token"
 
 	for _, server := range servers {
 		assert.Equal(t, clusterspec.DefaultK3sImage, server["image"].StringValue())
@@ -103,7 +105,15 @@ func TestNewK3sCluster_CreatesEveryNodeFromTheStockImage(t *testing.T) {
 			assert.NotContains(t, data, "server-ca.key", "%s carries CA keys", server["name"].StringValue())
 		}
 
-		assert.Contains(t, data, testK3sToken)
+		assert.Contains(t, data, agentToken, "every node knows the agent token")
+
+		if strings.Contains(server["name"].StringValue(), clusterspec.RoleControlPlane) {
+			assert.Contains(t, data, serverToken)
+		} else {
+			assert.NotContains(t, data, serverToken,
+				"%s holds the server token, which admits a server and decrypts the CA keys",
+				server["name"].StringValue())
+		}
 	}
 
 	assert.Equal(t, 1, inits, "exactly one server forms the cluster")

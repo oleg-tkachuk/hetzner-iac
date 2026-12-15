@@ -41,6 +41,7 @@ and has no other route out.
 | Root of trust | a secrets bundle in Pulumi state | a CA bundle in stack config (`k3sSecrets`) |
 | Cilium reaches the API at | KubePrism, `localhost:7445` | the API load balancer, or the only server, on 6443 |
 | Firewall | 6443 and 50000 from `adminCIDRs` | 6443 only |
+| CoreDNS forwards to | the resolver Talos runs on the node | Hetzner's resolvers, allowed by address in 20-network-policy |
 | Disabled in the distribution | kube-proxy | kube-proxy, flannel, Traefik, servicelb, local-storage, metrics-server, the cloud controller |
 
 Not built yet: upgrades, etcd snapshots, and replacing the first

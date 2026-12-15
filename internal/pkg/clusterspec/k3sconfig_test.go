@@ -59,18 +59,20 @@ func TestK3sUserData_InitServerFormsTheClusterWithTheGivenCAs(t *testing.T) {
 
 	topology := clusterspectest.MustParse(t, clusterspectest.ValidK3s)
 	document, config := renderNode(t, clusterspec.K3sNodeArgs{
-		Topology:  topology,
-		Hostname:  "platform-k3s-control-plane-0",
-		PrivateIP: "10.0.1.2",
-		PublicIP:  "203.0.113.10",
-		Server:    true,
-		Init:      true,
-		Token:     "token",
-		APISANs:   []string{"10.0.1.40"},
-		Secrets:   k3sSecrets(t),
+		Topology:   topology,
+		Hostname:   "platform-k3s-control-plane-0",
+		PrivateIP:  "10.0.1.2",
+		PublicIP:   "203.0.113.10",
+		Server:     true,
+		Init:       true,
+		Token:      "token",
+		AgentToken: "agent-token",
+		APISANs:    []string{"10.0.1.40"},
+		Secrets:    k3sSecrets(t),
 	})
 
 	assert.Equal(t, true, config["cluster-init"])
+	assert.Equal(t, "agent-token", config["agent-token"], "servers accept agents by the agent token")
 	assert.NotContains(t, config, "server")
 	assert.Equal(t, "none", config["flannel-backend"], "Cilium is the CNI")
 	assert.Equal(t, true, config["disable-kube-proxy"], "Cilium replaces kube-proxy")
@@ -100,7 +102,7 @@ func TestK3sUserData_JoiningNodesCarryNoCAKeys(t *testing.T) {
 		Hostname:  "platform-k3s-worker-0",
 		PrivateIP: "10.0.1.42",
 		JoinURL:   "https://10.0.1.40:6443",
-		Token:     "token",
+		Token:     "agent-token",
 		Labels:    map[string]string{"pool": "worker"},
 		Taints:    []string{"gpu=true:NoSchedule"},
 	})
@@ -109,6 +111,7 @@ func TestK3sUserData_JoiningNodesCarryNoCAKeys(t *testing.T) {
 	assert.Equal(t, []any{"pool=worker"}, config["node-label"])
 	assert.Equal(t, []any{"gpu=true:NoSchedule"}, config["node-taint"])
 	assert.NotContains(t, config, "tls-san", "an agent serves no API")
+	assert.NotContains(t, config, "agent-token")
 
 	for _, file := range document.WriteFiles {
 		assert.NotContains(t, file.Path, "/server/tls/", "only the init node is given the CAs")
@@ -123,10 +126,12 @@ func TestK3sUserData_RefusesWhatCannotBoot(t *testing.T) {
 	topology := clusterspectest.MustParse(t, clusterspectest.ValidK3s)
 
 	for name, args := range map[string]clusterspec.K3sNodeArgs{
-		"no token":         {Topology: topology, Hostname: "a", PrivateIP: "10.0.1.2", JoinURL: "https://x"},
-		"init without CA":  {Topology: topology, Hostname: "a", PrivateIP: "10.0.1.2", Token: "t", Server: true, Init: true},
-		"join without URL": {Topology: topology, Hostname: "a", PrivateIP: "10.0.1.2", Token: "t"},
-		"talos topology":   {Topology: clusterspectest.MustParseValid(t), Hostname: "a", PrivateIP: "10.0.1.2", Token: "t", JoinURL: "https://x"},
+		"no token":                   {Topology: topology, Hostname: "a", PrivateIP: "10.0.1.2", JoinURL: "https://x"},
+		"init without CA":            {Topology: topology, Hostname: "a", PrivateIP: "10.0.1.2", Token: "t", AgentToken: "a", Server: true, Init: true},
+		"server without agent token": {Topology: topology, Hostname: "a", PrivateIP: "10.0.1.2", Token: "t", Server: true, JoinURL: "https://x"},
+		"agent with agent token":     {Topology: topology, Hostname: "a", PrivateIP: "10.0.1.2", Token: "t", AgentToken: "a", JoinURL: "https://x"},
+		"join without URL":           {Topology: topology, Hostname: "a", PrivateIP: "10.0.1.2", Token: "t"},
+		"talos topology":             {Topology: clusterspectest.MustParseValid(t), Hostname: "a", PrivateIP: "10.0.1.2", Token: "t", JoinURL: "https://x"},
 	} {
 		_, err := clusterspec.BuildK3sUserData(args)
 		assert.Error(t, err, name)
@@ -140,7 +145,7 @@ func TestK3sUserData_IsStableAcrossRenders(t *testing.T) {
 	// be byte-identical.
 	topology := clusterspectest.MustParse(t, clusterspectest.ValidK3s)
 	args := clusterspec.K3sNodeArgs{
-		Topology: topology, Hostname: "n", PrivateIP: "10.0.1.2", Token: "t",
+		Topology: topology, Hostname: "n", PrivateIP: "10.0.1.2", Token: "t", AgentToken: "a",
 		Server: true, Init: true, Secrets: k3sSecrets(t),
 		Labels: map[string]string{"a": "1", "b": "2", "c": "3"},
 	}
