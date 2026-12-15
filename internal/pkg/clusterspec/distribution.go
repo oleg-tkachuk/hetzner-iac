@@ -133,6 +133,11 @@ func (t *Topology) validateDistribution() []string {
 			t.Kubernetes.Version, t.K3s.Version, kubernetes))
 	}
 
+	if !t.PublicIPv4Enabled() {
+		problems = append(problems, "network.publicIPv4 is off, but K3s nodes download their release "+
+			"at first boot and have no other route out")
+	}
+
 	if t.K3s.Image == "" {
 		problems = append(problems, "k3s.image is empty")
 	}

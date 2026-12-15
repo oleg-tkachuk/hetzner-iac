@@ -29,6 +29,8 @@ type FirewallArgs struct {
 	AdminCIDRs  []string
 	AllowICMP   bool
 	ExtraRules  []clusterspec.FirewallRule
+	// Distribution is passed to the rule set: K3s opens no Talos API.
+	Distribution string
 }
 
 // NewFirewall provisions the cluster perimeter.
@@ -38,8 +40,9 @@ func NewFirewall(ctx *pulumi.Context, name string, args *FirewallArgs, opts ...p
 	}
 
 	rules, err := clusterspec.BuildFirewallRules(args.AdminCIDRs, clusterspec.FirewallRuleOptions{
-		AllowICMP: args.AllowICMP,
-		Extra:     args.ExtraRules,
+		AllowICMP:    args.AllowICMP,
+		Extra:        args.ExtraRules,
+		Distribution: args.Distribution,
 	})
 	if err != nil {
 		return nil, err

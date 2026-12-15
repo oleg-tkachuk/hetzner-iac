@@ -205,6 +205,10 @@ func (r *recorder) NewResource(args pulumi.MockResourceArgs) (string, resource.P
 		outputs["ipv4"] = resource.NewStringProperty(testLoadBalancerPublicIP)
 	case "hcloud:index/loadBalancerNetwork:LoadBalancerNetwork":
 		outputs["ip"] = resource.NewStringProperty(testLoadBalancerPrivateIP)
+	case "random:index/randomPassword:RandomPassword":
+		outputs["result"] = resource.NewStringProperty(testK3sToken)
+	case "hcloud:index/primaryIp:PrimaryIp":
+		outputs["ipAddress"] = resource.NewStringProperty(testFirstNodeIP)
 	case "talos:cluster/kubeconfig:Kubeconfig":
 		// What Talos writes: the server is the cluster endpoint.
 		outputs["kubeconfigRaw"] = resource.NewStringProperty(talosKubeconfig)

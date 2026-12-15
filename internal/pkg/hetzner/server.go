@@ -30,6 +30,17 @@ type serverSpec struct {
 	// stableAddress gives the node an explicit Primary IP that outlives the
 	// server. See newPrimaryIP.
 	stableAddress bool
+
+	// primaryIP is a stable address created by the caller, for a node whose
+	// configuration must name its own public address before it boots. It
+	// implies stableAddress.
+	primaryIP *hcloud.PrimaryIp
+
+	// userData is cloud-init for an image that reads it. Talos ignores it;
+	// a K3s node is configured by nothing else. Changes to it are ignored
+	// after creation, as the image's are: replacing a node is a deliberate
+	// `pulumi up --replace`, never a side effect of a re-render.
+	userData pulumi.StringInput
 }
 
 // newPrimaryIP is the public address a control-plane node keeps across a
@@ -95,7 +106,10 @@ func newServer(ctx *pulumi.Context, spec serverSpec, opts ...pulumi.ResourceOpti
 		Ipv6Enabled: pulumi.Bool(false),
 	}
 
-	if spec.publicIPv4 && spec.stableAddress {
+	if spec.publicIPv4 && spec.primaryIP != nil {
+		spec.stableAddress = true
+		publicNet.Ipv4 = idToInt(spec.primaryIP.ID())
+	} else if spec.publicIPv4 && spec.stableAddress {
 		address, err := newPrimaryIP(ctx, spec, opts...)
 		if err != nil {
 			return nil, err
@@ -121,13 +135,14 @@ func newServer(ctx *pulumi.Context, spec serverSpec, opts ...pulumi.ResourceOpti
 		// mode and waits for a machine configuration over the Talos API. There
 		// is deliberately no UserData here.
 		PlacementGroupId: spec.placementGroupID,
+		UserData:         spec.userData,
 		// A rescue-booted node is how a Talos image is baked, and leaving
 		// rescue enabled would let a reboot land somewhere unexpected.
 		Rescue: nil,
 	}
 
 	options := append([]pulumi.ResourceOption{
-		pulumi.IgnoreChanges([]string{"image"}),
+		pulumi.IgnoreChanges([]string{"image", "userData"}),
 		// Delete the old server before creating its replacement.
 		//
 		// Pulumi's default is the opposite, and for a Hetzner server the
