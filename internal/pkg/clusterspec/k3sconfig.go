@@ -54,7 +54,13 @@ type K3sNodeArgs struct {
 	Server  bool
 	Init    bool
 	JoinURL string
-	Token   string
+	// Token is what the node joins with: the server token on a server, the
+	// agent token on an agent. AgentToken is set on servers only, which is
+	// what makes them accept agents presenting it — so a worker's user data
+	// never carries the token that admits a server, and with it the
+	// bootstrap data and the CA keys in the datastore.
+	Token      string
+	AgentToken string
 
 	// APISANs are further names on the API serving certificate: the API load
 	// balancer's private address.
@@ -72,6 +78,7 @@ type K3sNodeArgs struct {
 // k3sConfig is /etc/rancher/k3s/config.yaml. Field names are the K3s flags.
 type k3sConfig struct {
 	Token       string `json:"token"`
+	AgentToken  string `json:"agent-token,omitempty"`
 	ClusterInit bool   `json:"cluster-init,omitempty"`
 	Server      string `json:"server,omitempty"`
 
@@ -165,9 +172,7 @@ func (args K3sNodeArgs) check() error {
 		problems = append(problems, "hostname and private address are required")
 	}
 
-	if args.Token == "" {
-		problems = append(problems, "the join token is empty")
-	}
+	problems = append(problems, args.checkTokens()...)
 
 	if args.Init && !args.Server {
 		problems = append(problems, "only a control-plane node can form the cluster")
@@ -186,6 +191,26 @@ func (args K3sNodeArgs) check() error {
 	}
 
 	return fmt.Errorf("k3s node %s: %s", args.Hostname, strings.Join(problems, "; "))
+}
+
+// checkTokens holds the split between the two tokens: a server carries both,
+// an agent only the one it joins with.
+func (args K3sNodeArgs) checkTokens() []string {
+	var problems []string
+
+	if args.Token == "" {
+		problems = append(problems, "the join token is empty")
+	}
+
+	if args.Server && args.AgentToken == "" {
+		problems = append(problems, "a server needs the agent token workers join with")
+	}
+
+	if !args.Server && args.AgentToken != "" {
+		problems = append(problems, "an agent must not carry the agent token servers accept")
+	}
+
+	return problems
 }
 
 func (args K3sNodeArgs) config() k3sConfig {
@@ -215,6 +240,7 @@ func (args K3sNodeArgs) config() k3sConfig {
 
 	network := args.Topology.Network
 
+	config.AgentToken = args.AgentToken
 	config.AdvertiseAddress = args.PrivateIP
 	config.TLSSAN = dedupe(append([]string{args.PrivateIP, args.PublicIP}, args.APISANs...))
 	config.ClusterCIDR = network.PodCIDR

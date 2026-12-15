@@ -52,6 +52,8 @@ var documentationRanges = []string{"192.0.2.0/24", "198.51.100.0/24", "203.0.113
 var publicAddressesWithAReason = map[string]string{
 	"172.65.46.172":  "Cloudflare, fronting Let's Encrypt — the reason 50-allow-acme.yaml uses toFQDNs and not toCIDRSet",
 	"213.239.246.78": "what api.hetzner.cloud answers with, in the policy that allows reaching it",
+	"185.12.64.1":    "Hetzner's public recursive resolver, which K3s's CoreDNS forwards to and 10-allow-dns.yaml allows",
+	"185.12.64.2":    "the second of Hetzner's public recursive resolvers, for the same reason",
 }
 
 // TestTrackedFiles_NameNoRealAddressOfTheirOwn keeps this repository from
