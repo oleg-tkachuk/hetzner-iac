@@ -15,6 +15,13 @@ import (
 
 const typeK3sCluster = clusterspec.K3sClusterResourceType
 
+// The component's own output names.
+const (
+	k3sOutputKubeconfig = "kubeconfig"
+	k3sOutputEndpoint   = "endpoint"
+	k3sOutputNetworkID  = "networkId"
+)
+
 // k3sTokenLength is the join token's length. Every node presents it, and it
 // also encrypts the bootstrap data K3s keeps in etcd.
 const k3sTokenLength = 48
@@ -115,13 +122,7 @@ func NewK3sCluster(ctx *pulumi.Context, name string, args *K3sClusterArgs, opts 
 		return nil, err
 	}
 
-	raw := pulumix.Cast[pulumi.StringOutput](pulumix.ApplyErr(plan.secrets, func(bundle string) (string, error) {
-		return k3sKubeconfig(topology.Metadata.Name, bundle, clusterspec.APIURL(plan.firstIP))
-	}))
-
-	addresses, operatorKubeconfig := operatorAccess(nodes, raw)
-
-	kubeconfig, err := asSecret("kubeconfig", operatorKubeconfig)
+	addresses, kubeconfig, err := k3sOperatorAccess(topology, plan, nodes)
 	if err != nil {
 		return nil, err
 	}
@@ -131,9 +132,11 @@ func NewK3sCluster(ctx *pulumi.Context, name string, args *K3sClusterArgs, opts 
 		servers = append(servers, node.server)
 	}
 
+	servers = append(servers, workers...)
+
 	component.Network = plan.base.network
 	component.Firewall = plan.base.firewall
-	component.Servers = append(servers, workers...)
+	component.Servers = servers
 	component.Kubeconfig = kubeconfig
 	component.Endpoint = nodes[0].address.ApplyT(clusterspec.APIURL).(pulumi.StringOutput)
 	component.APILoadBalancerIP = loadBalancerIP
@@ -146,11 +149,11 @@ func NewK3sCluster(ctx *pulumi.Context, name string, args *K3sClusterArgs, opts 
 	component.NodeAddresses = addresses
 
 	if err := ctx.RegisterResourceOutputs(component, pulumi.Map{
-		"kubeconfig":        component.Kubeconfig,
-		"endpoint":          component.Endpoint,
+		k3sOutputKubeconfig: component.Kubeconfig,
+		k3sOutputEndpoint:   component.Endpoint,
 		"apiLoadBalancerIp": component.APILoadBalancerIP,
 		"apiServiceHost":    component.APIServiceHost,
-		"networkId":         component.NetworkID,
+		k3sOutputNetworkID:  component.NetworkID,
 		"podCidr":           component.PodCIDR,
 		"serviceCidr":       component.ServiceCIDR,
 		"ingressIpv4Id":     component.IngressIPv4ID,
@@ -406,6 +409,27 @@ func k3sUserData(
 
 			return clusterspec.BuildK3sUserData(args)
 		}))
+}
+
+// k3sOperatorAccess is every server's public address and the admin
+// kubeconfig, with one context per server as the Talos tier writes it.
+func k3sOperatorAccess(
+	topology *clusterspec.Topology,
+	plan k3sPlan,
+	nodes []controlPlaneNode,
+) (pulumi.StringArrayOutput, pulumi.StringOutput, error) {
+	raw := pulumix.Cast[pulumi.StringOutput](pulumix.ApplyErr(plan.secrets, func(bundle string) (string, error) {
+		return k3sKubeconfig(topology.Metadata.Name, bundle, clusterspec.APIURL(plan.firstIP))
+	}))
+
+	addresses, operatorKubeconfig := operatorAccess(nodes, raw)
+
+	kubeconfig, err := asSecret("kubeconfig", operatorKubeconfig)
+	if err != nil {
+		return pulumi.StringArrayOutput{}, pulumi.StringOutput{}, err
+	}
+
+	return addresses, kubeconfig, nil
 }
 
 // k3sKubeconfig is the admin kubeconfig: the bundle's server CA and admin

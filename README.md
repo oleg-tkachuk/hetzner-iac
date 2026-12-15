@@ -22,6 +22,9 @@ repository builds the cluster itself — a Talos control plane on a private
 network — and then deploys the platform onto it in independent, idempotent
 layers.
 
+A [K3s](https://k3s.io) control plane is the alternative: the same network,
+firewall and layers, built by `infra/cluster-k3s` — see [docs/k3s.md](docs/k3s.md).
+
 Colours are consistent across diagrams and say whose territory a box is in:
 sky for people, green for Hetzner, amber for Talos, blue for Kubernetes,
 violet for Pulumi state, pink for gates and secrets, grey dashed for what is

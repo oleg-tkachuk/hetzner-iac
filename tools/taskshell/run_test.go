@@ -41,7 +41,7 @@ func testDeps(root string, check func(context.Context, []Taskfile) ([]Finding, e
 	return deps{root: func(context.Context) (string, error) { return root, nil }, check: check, out: out}
 }
 
-// The fixture holds six blocks, and every one of the seven taskfiles is it.
+// The fixture holds six blocks, and every one of the eight taskfiles is it.
 func TestRun_SaysHowMuchItCheckedWhenShellcheckIsQuiet(t *testing.T) {
 	t.Parallel()
 
@@ -53,7 +53,7 @@ func TestRun_SaysHowMuchItCheckedWhenShellcheckIsQuiet(t *testing.T) {
 	require.NoError(t, run(context.Background(), nil, testDeps(repository(t, fixture), shellcheckSays(nil, &given), &out)))
 
 	assert.Len(t, given, len(Paths), "every taskfile reaches shellcheck")
-	assert.Equal(t, "42 shell blocks in 7 taskfiles, no shellcheck findings\n", out.String())
+	assert.Equal(t, "48 shell blocks in 8 taskfiles, no shellcheck findings\n", out.String())
 }
 
 func TestRun_PrintsEveryFindingAndFails(t *testing.T) {
@@ -69,7 +69,7 @@ func TestRun_PrintsEveryFindingAndFails(t *testing.T) {
 
 	err := run(context.Background(), nil, testDeps(repository(t, fixture), shellcheckSays([]Finding{finding}, &given), &out))
 	require.Error(t, err)
-	assert.Equal(t, "1 shellcheck findings in 42 shell blocks across 7 taskfiles", err.Error())
+	assert.Equal(t, "1 shellcheck findings in 48 shell blocks across 8 taskfiles", err.Error())
 	assert.Equal(t, finding.String()+"\n", out.String())
 }
 
