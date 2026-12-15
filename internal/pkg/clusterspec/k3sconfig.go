@@ -1,6 +1,8 @@
 package clusterspec
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"maps"
@@ -30,6 +32,16 @@ const (
 	k3sAuditLogPath    = "/var/lib/rancher/k3s/server/logs/audit.log"
 	k3sTLSDir          = "/var/lib/rancher/k3s/server/tls"
 	k3sInstallerURL    = "https://raw.githubusercontent.com/k3s-io/k3s/%s/install.sh"
+	k3sInstallPath     = "/usr/local/sbin/k3s-first-boot"
+)
+
+// The first-boot install retries, because cloud-init runs it exactly once and
+// the server's user data is ignored after creation: a node whose one curl
+// failed on a network that was not up yet would stay empty while Pulumi
+// reports it created, and only a deliberate replace would fix it.
+const (
+	k3sInstallAttempts = 30
+	k3sInstallBackoff  = 20
 )
 
 // K3sDisabledComponents are what K3s bundles and the layers replace: Cilium
@@ -61,6 +73,11 @@ type K3sNodeArgs struct {
 	// bootstrap data and the CA keys in the datastore.
 	Token      string
 	AgentToken string
+
+	// ServerCACert is the cluster's server CA, PEM. A joining node's token
+	// carries its hash, so the node refuses a server that presents any other
+	// CA on first contact instead of trusting whichever answers.
+	ServerCACert string
 
 	// APISANs are further names on the API serving certificate: the API load
 	// balancer's private address.
@@ -145,20 +162,46 @@ func BuildK3sUserData(args K3sNodeArgs) (string, error) {
 		role = "server"
 	}
 
-	installer := fmt.Sprintf(k3sInstallerURL, strings.ReplaceAll(args.Topology.K3s.Version, "+", "%2B"))
+	files = append(files, cloudFile{
+		Path:        k3sInstallPath,
+		Permissions: "0700",
+		Content:     k3sInstallScript(args.Topology.K3s.Version, role),
+	})
 
 	document, err := yaml.Marshal(cloudConfig{
 		WriteFiles: files,
-		RunCmd: []string{
-			fmt.Sprintf("curl -sfL %s | INSTALL_K3S_VERSION='%s' INSTALL_K3S_EXEC='%s' sh -",
-				installer, args.Topology.K3s.Version, role),
-		},
+		RunCmd:     []string{k3sInstallPath},
 	})
 	if err != nil {
 		return "", fmt.Errorf("cloud-init for %s: %w", args.Hostname, err)
 	}
 
 	return "#cloud-config\n" + string(document), nil
+}
+
+// k3sInstallScript downloads the installer pinned to the release and runs it,
+// retrying both: the installer fetches the binary itself, and either request
+// can meet a network that is not up yet. The version is interpolated only
+// after Topology validation has matched it against k3sVersion.
+func k3sInstallScript(version, role string) string {
+	installer := fmt.Sprintf(k3sInstallerURL, strings.ReplaceAll(version, "+", "%2B"))
+
+	return fmt.Sprintf(`#!/bin/sh
+set -u
+attempt=1
+while :; do
+  if curl -sfL --retry 3 -o /run/k3s-install.sh '%s' &&
+    INSTALL_K3S_VERSION='%s' INSTALL_K3S_EXEC='%s' sh /run/k3s-install.sh; then
+    exit 0
+  fi
+  if [ "$attempt" -ge %d ]; then
+    echo "k3s install failed after $attempt attempts" >&2
+    exit 1
+  fi
+  attempt=$((attempt + 1))
+  sleep %d
+done
+`, installer, version, role, k3sInstallAttempts, k3sInstallBackoff)
 }
 
 func (args K3sNodeArgs) check() error {
@@ -202,6 +245,10 @@ func (args K3sNodeArgs) checkTokens() []string {
 		problems = append(problems, "the join token is empty")
 	}
 
+	if !args.Init && args.ServerCACert == "" {
+		problems = append(problems, "a joining node needs the server CA its token pins")
+	}
+
 	if args.Server && args.AgentToken == "" {
 		problems = append(problems, "a server needs the agent token workers join with")
 	}
@@ -232,6 +279,7 @@ func (args K3sNodeArgs) config() k3sConfig {
 		config.ClusterInit = true
 	} else {
 		config.Server = args.JoinURL
+		config.Token = secureToken(args.ServerCACert, args.Server, args.Token)
 	}
 
 	if !args.Server {
@@ -262,6 +310,21 @@ func (args K3sNodeArgs) config() k3sConfig {
 	}
 
 	return config
+}
+
+// secureToken is a join token in K3s's secure format, K10<hash>::<user>:<pw>,
+// where hash is the SHA-256 of the CA bundle the server serves at /cacerts —
+// here exactly the server CA file the init node was given. The user is server
+// for the server token and node for the agent token.
+func secureToken(serverCA string, server bool, password string) string {
+	user := "node"
+	if server {
+		user = "server"
+	}
+
+	sum := sha256.Sum256([]byte(serverCA))
+
+	return "K10" + hex.EncodeToString(sum[:]) + "::" + user + ":" + password
 }
 
 func labelArgs(labels map[string]string) []string {
