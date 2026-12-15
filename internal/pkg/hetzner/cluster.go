@@ -227,9 +227,10 @@ func newFoundation(ctx *pulumi.Context, name string, args *ClusterArgs, parent p
 	}
 
 	firewall, err := NewFirewall(ctx, name+"-firewall", &FirewallArgs{
-		ClusterName: topology.Metadata.Name,
-		AdminCIDRs:  topology.Network.AdminCIDRs,
-		AllowICMP:   args.AllowICMP,
+		ClusterName:  topology.Metadata.Name,
+		AdminCIDRs:   topology.Network.AdminCIDRs,
+		AllowICMP:    args.AllowICMP,
+		Distribution: topology.Distribution,
 	}, parent)
 	if err != nil {
 		return foundation{}, err

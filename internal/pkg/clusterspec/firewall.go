@@ -57,6 +57,10 @@ type FirewallRuleOptions struct {
 	AllowICMP bool
 	// Extra rules are appended verbatim.
 	Extra []FirewallRule
+	// Distribution decides whether the Talos API is opened. Empty is Talos.
+	// A K3s node runs no apid, so the port stays closed rather than open to
+	// nothing.
+	Distribution string
 }
 
 // BuildFirewallRules produces the perimeter rule set for a cluster.
@@ -78,12 +82,15 @@ func BuildFirewallRules(adminCIDRs []string, opts FirewallRuleOptions) ([]Firewa
 			Port:        strconv.Itoa(PortKubeAPI),
 			SourceIPs:   adminCIDRs,
 		},
-		{
+	}
+
+	if opts.Distribution != DistributionK3s {
+		rules = append(rules, FirewallRule{
 			Description: "talos apid",
 			Protocol:    protocolTCP,
 			Port:        strconv.Itoa(PortTalosdAPI),
 			SourceIPs:   adminCIDRs,
-		},
+		})
 	}
 
 	if opts.AllowICMP {

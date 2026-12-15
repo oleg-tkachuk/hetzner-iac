@@ -1,0 +1,268 @@
+package clusterspec
+
+import (
+	"errors"
+	"fmt"
+	"maps"
+	"slices"
+	"strings"
+
+	"sigs.k8s.io/yaml"
+)
+
+// K3s nodes are configured by cloud-init: the server boots a stock image,
+// writes the files below and runs the K3s installer pinned to the topology's
+// release. Unlike Talos nothing is pushed to the node after it boots, so the
+// user data is the whole configuration, and it is built here as typed values
+// and marshalled for the same reason the Talos patches are: a template that
+// interpolates an address into YAML is one bad value away from a document
+// that parses as something else.
+//
+// The user data is visible to anything on the node that reaches the Hetzner
+// metadata service, which is why layers/20-network-policy denies pods that
+// address by default. It carries the join token on every node and the CA keys
+// on the first control-plane node.
+
+// Paths on a K3s node.
+const (
+	k3sConfigPath      = "/etc/rancher/k3s/config.yaml"
+	k3sAuditPolicyPath = "/etc/rancher/k3s/audit-policy.yaml"
+	k3sAuditLogPath    = "/var/lib/rancher/k3s/server/logs/audit.log"
+	k3sTLSDir          = "/var/lib/rancher/k3s/server/tls"
+	k3sInstallerURL    = "https://raw.githubusercontent.com/k3s-io/k3s/%s/install.sh"
+)
+
+// K3sDisabledComponents are what K3s bundles and the layers replace: Cilium
+// is the CNI and network policy, Traefik comes from 40-ingress, the hcloud
+// CCM and CSI replace servicelb and local-storage, and metrics-server comes
+// from 30-cluster-services. Left on, each would fight its replacement.
+var K3sDisabledComponents = []string{"traefik", "servicelb", "local-storage", "metrics-server"}
+
+// K3sNodeArgs is one node's configuration.
+type K3sNodeArgs struct {
+	Topology *Topology
+
+	Hostname  string
+	PrivateIP string
+	// PublicIP is the node's stable public address, when it has one known
+	// before it boots — the control plane's Primary IPs. It joins the
+	// serving certificate's SANs so the kubeconfig can verify it.
+	PublicIP string
+
+	// Server is true for a control-plane node. Init marks the one that forms
+	// the cluster; every other node joins through JoinURL.
+	Server  bool
+	Init    bool
+	JoinURL string
+	Token   string
+
+	// APISANs are further names on the API serving certificate: the API load
+	// balancer's private address.
+	APISANs []string
+
+	Labels map[string]string
+	Taints []string
+
+	// Secrets are written only on the init node, which seeds the cluster's
+	// CAs from them before K3s first starts. Every other server reads them
+	// from the datastore when it joins.
+	Secrets *K3sSecrets
+}
+
+// k3sConfig is /etc/rancher/k3s/config.yaml. Field names are the K3s flags.
+type k3sConfig struct {
+	Token       string `json:"token"`
+	ClusterInit bool   `json:"cluster-init,omitempty"`
+	Server      string `json:"server,omitempty"`
+
+	NodeName         string   `json:"node-name"`
+	NodeIP           string   `json:"node-ip"`
+	NodeExternalIP   string   `json:"node-external-ip,omitempty"`
+	NodeLabel        []string `json:"node-label,omitempty"`
+	NodeTaint        []string `json:"node-taint,omitempty"`
+	KubeletArg       []string `json:"kubelet-arg"`
+	AdvertiseAddress string   `json:"advertise-address,omitempty"`
+
+	TLSSAN                 []string `json:"tls-san,omitempty"`
+	ClusterCIDR            string   `json:"cluster-cidr,omitempty"`
+	ServiceCIDR            string   `json:"service-cidr,omitempty"`
+	FlannelBackend         string   `json:"flannel-backend,omitempty"`
+	DisableNetworkPolicy   bool     `json:"disable-network-policy,omitempty"`
+	DisableKubeProxy       bool     `json:"disable-kube-proxy,omitempty"`
+	DisableCloudController bool     `json:"disable-cloud-controller,omitempty"`
+	Disable                []string `json:"disable,omitempty"`
+	SecretsEncryption      bool     `json:"secrets-encryption,omitempty"`
+	KubeAPIServerArg       []string `json:"kube-apiserver-arg,omitempty"`
+	WriteKubeconfigMode    string   `json:"write-kubeconfig-mode,omitempty"`
+}
+
+type cloudConfig struct {
+	WriteFiles []cloudFile `json:"write_files"`
+	RunCmd     []string    `json:"runcmd"`
+}
+
+type cloudFile struct {
+	Path        string `json:"path"`
+	Permissions string `json:"permissions"`
+	Content     string `json:"content"`
+}
+
+// BuildK3sUserData renders the cloud-init user data for one node.
+func BuildK3sUserData(args K3sNodeArgs) (string, error) {
+	if err := args.check(); err != nil {
+		return "", err
+	}
+
+	config, err := yaml.Marshal(args.config())
+	if err != nil {
+		return "", fmt.Errorf("k3s config for %s: %w", args.Hostname, err)
+	}
+
+	files := []cloudFile{{Path: k3sConfigPath, Permissions: "0600", Content: string(config)}}
+
+	if args.Server {
+		policy, policyErr := k3sAuditPolicy()
+		if policyErr != nil {
+			return "", policyErr
+		}
+
+		files = append(files, cloudFile{Path: k3sAuditPolicyPath, Permissions: "0600", Content: policy})
+	}
+
+	if args.Init {
+		files = append(files, args.Secrets.files()...)
+	}
+
+	role := "agent"
+	if args.Server {
+		role = "server"
+	}
+
+	installer := fmt.Sprintf(k3sInstallerURL, strings.ReplaceAll(args.Topology.K3s.Version, "+", "%2B"))
+
+	document, err := yaml.Marshal(cloudConfig{
+		WriteFiles: files,
+		RunCmd: []string{
+			fmt.Sprintf("curl -sfL %s | INSTALL_K3S_VERSION='%s' INSTALL_K3S_EXEC='%s' sh -",
+				installer, args.Topology.K3s.Version, role),
+		},
+	})
+	if err != nil {
+		return "", fmt.Errorf("cloud-init for %s: %w", args.Hostname, err)
+	}
+
+	return "#cloud-config\n" + string(document), nil
+}
+
+func (args K3sNodeArgs) check() error {
+	var problems []string
+
+	if args.Topology == nil || !args.Topology.IsK3s() {
+		problems = append(problems, "the topology is not a K3s one")
+	}
+
+	if args.Hostname == "" || args.PrivateIP == "" {
+		problems = append(problems, "hostname and private address are required")
+	}
+
+	if args.Token == "" {
+		problems = append(problems, "the join token is empty")
+	}
+
+	if args.Init && !args.Server {
+		problems = append(problems, "only a control-plane node can form the cluster")
+	}
+
+	if args.Init && args.Secrets == nil {
+		problems = append(problems, "the init node needs the cluster's CAs")
+	}
+
+	if !args.Init && args.JoinURL == "" {
+		problems = append(problems, "a joining node needs the URL it joins through")
+	}
+
+	if len(problems) == 0 {
+		return nil
+	}
+
+	return fmt.Errorf("k3s node %s: %s", args.Hostname, strings.Join(problems, "; "))
+}
+
+func (args K3sNodeArgs) config() k3sConfig {
+	config := k3sConfig{
+		Token:          args.Token,
+		NodeName:       args.Hostname,
+		NodeIP:         args.PrivateIP,
+		NodeExternalIP: args.PublicIP,
+		NodeLabel:      labelArgs(args.Labels),
+		NodeTaint:      args.Taints,
+		// The hcloud CCM initialises the node, as it does on Talos, and the
+		// kubelet asks for a serving certificate through a CSR so
+		// 30-cluster-services' approver and metrics-server work unchanged.
+		KubeletArg: []string{"cloud-provider=external", "rotate-server-certificates=true"},
+	}
+
+	if args.Init {
+		config.ClusterInit = true
+	} else {
+		config.Server = args.JoinURL
+	}
+
+	if !args.Server {
+		return config
+	}
+
+	network := args.Topology.Network
+
+	config.AdvertiseAddress = args.PrivateIP
+	config.TLSSAN = dedupe(append([]string{args.PrivateIP, args.PublicIP}, args.APISANs...))
+	config.ClusterCIDR = network.PodCIDR
+	config.ServiceCIDR = network.ServiceCIDR
+	config.FlannelBackend = "none"
+	config.DisableNetworkPolicy = true
+	config.DisableKubeProxy = KubeProxyDisabled
+	config.DisableCloudController = true
+	config.Disable = K3sDisabledComponents
+	config.SecretsEncryption = true
+	config.WriteKubeconfigMode = "0600"
+	config.KubeAPIServerArg = []string{
+		argServiceAccountIssuer + "=" + ServiceAccountIssuer,
+		"audit-policy-file=" + k3sAuditPolicyPath,
+		"audit-log-path=" + k3sAuditLogPath,
+		"audit-log-maxage=30",
+		"audit-log-maxbackup=10",
+		"audit-log-maxsize=100",
+	}
+
+	return config
+}
+
+func labelArgs(labels map[string]string) []string {
+	if len(labels) == 0 {
+		return nil
+	}
+
+	args := make([]string, 0, len(labels))
+	for _, key := range slices.Sorted(maps.Keys(labels)) {
+		args = append(args, key+"="+labels[key])
+	}
+
+	return args
+}
+
+func k3sAuditPolicy() (string, error) {
+	policy, err := AuditPolicy()
+	if err != nil {
+		return "", err
+	}
+
+	out, err := yaml.Marshal(policy)
+	if err != nil {
+		return "", fmt.Errorf("audit policy: %w", err)
+	}
+
+	return string(out), nil
+}
+
+// ErrK3sSecretsIncomplete is a secrets bundle missing one of its parts.
+var ErrK3sSecretsIncomplete = errors.New("k3s secrets bundle is incomplete")
