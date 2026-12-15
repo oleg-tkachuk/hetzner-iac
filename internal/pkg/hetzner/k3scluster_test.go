@@ -163,4 +163,3 @@ func TestNewK3sCluster_RefusesATalosTopology(t *testing.T) {
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "infra/cluster")
 }
-

@@ -46,11 +46,6 @@ workerPools:
     serverType: cx33
 `
 
-// MustParse parses a topology or fails the test.
-//
-// Through ParseTopology rather than a struct literal, so the defaults and the
-// validation a real load applies are applied here too: a fixture built by hand
-// is a topology no file could produce.
 // ValidK3s is Valid as a K3s cluster: the same shape, with the k3s block
 // in place of the talos one.
 const ValidK3s = `
@@ -73,6 +68,11 @@ workerPools:
     count: 2
 `
 
+// MustParse parses a topology or fails the test.
+//
+// Through ParseTopology rather than a struct literal, so the defaults and the
+// validation a real load applies are applied here too: a fixture built by hand
+// is a topology no file could produce.
 func MustParse(t *testing.T, raw string) *clusterspec.Topology {
 	t.Helper()
 
