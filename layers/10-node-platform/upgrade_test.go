@@ -3,9 +3,11 @@ package main
 import (
 	"encoding/json"
 	"os"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/oleg-tkachuk/hetzner-iac/internal/pkg/clusterref"
 	"github.com/oleg-tkachuk/hetzner-iac/internal/pkg/layer"
@@ -242,4 +244,96 @@ func nestedContainers(state map[string]any) []any {
 	containers, _ := podSpec["containers"].([]any)
 
 	return containers
+}
+
+// TestBoundController_PinsTheKubectlImage reads the vendored ConfigMap
+// through the transformation: upstream's kubectl is replaced, and the Job
+// deadline the drain timeout is measured against is still the vendored one.
+func TestBoundController_PinsTheKubectlImage(t *testing.T) {
+	t.Parallel()
+
+	data := controllerEnv(t)
+
+	assert.Equal(t, UpgradeKubectlImage, data[KubectlImageKey])
+
+	deadline, err := strconv.Atoi(data["SYSTEM_UPGRADE_JOB_ACTIVE_DEADLINE_SECONDS"].(string))
+	require.NoError(t, err)
+
+	timeout, err := time.ParseDuration(DrainTimeout)
+	require.NoError(t, err)
+
+	assert.Less(t, timeout, time.Duration(deadline)*time.Second,
+		"the drain must give up before the Job's deadline kills it")
+}
+
+// TestAgentPlan_DrainIsBounded: without a timeout a refused eviction holds
+// the drain until the Job's deadline.
+func TestAgentPlan_DrainIsBounded(t *testing.T) {
+	t.Parallel()
+
+	drain, _ := AgentPlanSpec(testRelease)["drain"].(map[string]any)
+	assert.Equal(t, DrainTimeout, drain["timeout"])
+}
+
+// TestUpgradeKubectl_IsWithinOneMinorOfTheRelease holds the pinned kubectl
+// to its skew policy against the release the example topology declares, so
+// bumping that release past it fails here rather than mid-upgrade.
+func TestUpgradeKubectl_IsWithinOneMinorOfTheRelease(t *testing.T) {
+	t.Parallel()
+
+	raw, err := os.ReadFile("../../infra/cluster-k3s/cluster.example.yaml")
+	require.NoError(t, err)
+
+	var topology struct {
+		K3s struct {
+			Version string `json:"version"`
+		} `json:"k3s"`
+	}
+
+	require.NoError(t, yaml.Unmarshal(raw, &topology))
+
+	_, tag, found := strings.Cut(UpgradeKubectlImage, ":")
+	require.True(t, found, "%s has no tag", UpgradeKubectlImage)
+
+	skew := minor(t, topology.K3s.Version) - minor(t, tag)
+	assert.LessOrEqual(t, skew, 1, "kubectl %s is more than one minor behind %s", tag, topology.K3s.Version)
+	assert.GreaterOrEqual(t, skew, -1, "kubectl %s is more than one minor ahead of %s", tag, topology.K3s.Version)
+}
+
+func controllerEnv(t *testing.T) map[string]any {
+	t.Helper()
+
+	raw, err := os.ReadFile(UpgradeControllerManifest)
+	require.NoError(t, err)
+
+	for _, document := range splitDocuments(string(raw)) {
+		var state map[string]any
+
+		require.NoError(t, yaml.Unmarshal([]byte(document), &state))
+		boundController(state)
+
+		metadata, _ := state["metadata"].(map[string]any)
+		if state["kind"] == "ConfigMap" && metadata["name"] == UpgradeControllerEnv {
+			data, _ := state["data"].(map[string]any)
+
+			return data
+		}
+	}
+
+	require.FailNow(t, "the vendored manifest has no ConfigMap "+UpgradeControllerEnv)
+
+	return nil
+}
+
+// minor is the minor version of v1.37.1+k3s1 or v1.36.2.
+func minor(t *testing.T, version string) int {
+	t.Helper()
+
+	parts := strings.Split(strings.TrimPrefix(version, "v"), ".")
+	require.GreaterOrEqual(t, len(parts), 2, "%q is no version", version)
+
+	value, err := strconv.Atoi(parts[1])
+	require.NoError(t, err)
+
+	return value
 }

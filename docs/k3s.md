@@ -80,8 +80,25 @@ installs the same release from its user data, so the topology stays the one
 place the release is written. Kubernetes moves one minor version at a time:
 step through each minor rather than skipping one.
 
-The Plans only move forward. To go back, set the old release and replace the
-nodes; K3s does not support downgrading a datastore in place.
+Cordon and drain run with `rancher/kubectl:v1.36.2` rather than upstream's
+v1.30.3, which is outside kubectl's one-minor skew; bump `UpgradeKubectlImage`
+in `layers/10-node-platform/upgrade.go` when the release moves past it. A
+worker's drain gives up after 10 minutes, inside the Job's 15-minute deadline,
+so a PodDisruptionBudget that refuses eviction shows in the drain's log. The
+Job retries and the worker stays cordoned until the eviction goes through.
+
+The Plans only move forward: `k3s-upgrade` refuses a release older than the
+node's and fails the Job, which is retried, and a server stays cordoned while
+it does. K3s does not support downgrading a datastore in place. To go back:
+
+1. Set the old release in the topology and run `task cluster-k3s:apply`.
+   Do not apply 10-node-platform yet.
+2. Replace every node, so each installs the old release from its user data.
+3. Apply 10-node-platform; the Plans now match every node and do nothing.
+
+If 10-node-platform was applied first, set the release the nodes run back in
+the topology and apply both again: the Jobs then find the binary already in
+place, succeed, and uncordon their nodes. Continue from step 1.
 
 The admin certificate in the kubeconfig is valid for a year. Renew it with
 the same CAs:
