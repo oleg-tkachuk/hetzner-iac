@@ -223,3 +223,49 @@ func TestTopology_K3sNeedsAPublicRouteOut(t *testing.T) {
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "publicIPv4")
 }
+
+// TestK3sUserData_ScrubsCloudInitsCopies holds the removal of the copies of
+// the user data cloud-init keeps on disk, and the join token and CA keys in
+// them. On every node, because every node's user data carries a token, and
+// per boot, because cloud-init writes them again on each boot.
+func TestK3sUserData_ScrubsCloudInitsCopies(t *testing.T) {
+	t.Parallel()
+
+	topology := clusterspectest.MustParse(t, clusterspectest.ValidK3s)
+	document, _ := renderNode(t, clusterspec.K3sNodeArgs{
+		Topology:     topology,
+		Hostname:     "platform-k3s-worker-0",
+		PrivateIP:    "10.0.1.42",
+		JoinURL:      "https://10.0.1.40:6443",
+		Token:        "agent-token",
+		ServerCACert: serverCA,
+	})
+
+	const scrubPath = "/var/lib/cloud/scripts/per-boot/k3s-scrub-user-data"
+
+	var scrub string
+
+	for _, file := range document.WriteFiles {
+		if file.Path == scrubPath {
+			assert.Equal(t, "0700", file.Permissions, "cloud-init runs only executable per-boot scripts")
+
+			scrub = file.Content
+		}
+	}
+
+	require.NotEmpty(t, scrub, "the user data does not scrub cloud-init's copies of itself")
+	assert.True(t, strings.HasPrefix(scrub, "#!/bin/sh\n"))
+
+	for _, copied := range []string{
+		"/var/lib/cloud/instance/user-data.txt",
+		"/var/lib/cloud/instance/user-data.txt.i",
+		"/var/lib/cloud/instance/cloud-config.txt",
+		"/var/lib/cloud/instance/obj.pkl",
+	} {
+		assert.Contains(t, scrub, copied+" ")
+	}
+
+	assert.NotContains(t, scrub, "rancher", "the scrub removes a file K3s runs from")
+	assert.Contains(t, installScript(t, document), "exec "+scrubPath,
+		"the install does not scrub once K3s has started")
+}

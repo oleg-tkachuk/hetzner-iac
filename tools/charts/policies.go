@@ -31,8 +31,13 @@ const (
 	namespaceLabel    = ciliumLabelPrefix + "io.kubernetes.pod.namespace"
 )
 
-// selectorIn is the one matchExpressions operator the policies use.
-const selectorIn = "In"
+// The matchExpressions operators the policies use. NotIn is how a policy
+// leaves one pod out, and the pod it leaves out is held like a pod it names:
+// a renamed label would quietly bring that pod back in.
+const (
+	selectorIn    = "In"
+	selectorNotIn = "NotIn"
+)
 
 // notFromAChart are the selectors whose pods no chart here renders, each with
 // the reason. Anything else that selects nothing a chart renders is a policy
@@ -170,6 +175,13 @@ func unmatchedSelectors(selectors []namedSelector, pods []renderedPod) []string 
 				problems = append(problems, fmt.Sprintf("%s selects %s, and no chart renders such a pod",
 					s.where, strings.Join(podTerms(alternative), ", ")))
 			}
+
+			for _, excluded := range exclusions(alternative) {
+				if !slices.ContainsFunc(pods, func(p renderedPod) bool { return matches(excluded, p) }) {
+					problems = append(problems, fmt.Sprintf("%s leaves out %s, and no chart renders such a pod",
+						s.where, strings.Join(podTerms(excluded), ", ")))
+				}
+			}
 		}
 	}
 
@@ -191,7 +203,7 @@ func podTerms(s metav1.LabelSelector) []string {
 
 	for _, e := range s.MatchExpressions {
 		if e.Key != namespaceLabel {
-			terms = append(terms, e.Key+" in "+strings.Join(e.Values, "|"))
+			terms = append(terms, e.Key+" "+strings.ToLower(string(e.Operator))+" "+strings.Join(e.Values, "|"))
 		}
 	}
 
@@ -244,6 +256,33 @@ func alternatives(s metav1.LabelSelector) []metav1.LabelSelector {
 	return out
 }
 
+// exclusions turns each value of a pod-label NotIn into the selector for the
+// pod it leaves out: the rest of the selector, with that one value required.
+func exclusions(s metav1.LabelSelector) []metav1.LabelSelector {
+	var out []metav1.LabelSelector
+
+	for i, e := range s.MatchExpressions {
+		if e.Key == namespaceLabel || string(e.Operator) != selectorNotIn {
+			continue
+		}
+
+		for _, value := range e.Values {
+			next := metav1.LabelSelector{
+				MatchLabels:      maps.Clone(s.MatchLabels),
+				MatchExpressions: slices.Delete(slices.Clone(s.MatchExpressions), i, i+1),
+			}
+			if next.MatchLabels == nil {
+				next.MatchLabels = map[string]string{}
+			}
+
+			next.MatchLabels[e.Key] = value
+			out = append(out, next)
+		}
+	}
+
+	return out
+}
+
 // matches is a Cilium endpoint selector evaluated against a rendered pod.
 func matches(s metav1.LabelSelector, pod renderedPod) bool {
 	value := func(key string) (string, bool) {
@@ -264,7 +303,18 @@ func matches(s metav1.LabelSelector, pod renderedPod) bool {
 
 	for _, e := range s.MatchExpressions {
 		got, found := value(e.Key)
-		if string(e.Operator) != selectorIn || !found || !slices.Contains(e.Values, got) {
+		in := found && slices.Contains(e.Values, got)
+
+		switch string(e.Operator) {
+		case selectorIn:
+			if !in {
+				return false
+			}
+		case selectorNotIn:
+			if in {
+				return false
+			}
+		default:
 			return false
 		}
 	}

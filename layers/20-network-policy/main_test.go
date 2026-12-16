@@ -693,3 +693,102 @@ func TestExports_ReportTheDenyDeployActuallyCreated(t *testing.T) {
 		})
 	}
 }
+
+// metadataDenyPolicy is the file that keeps pods off the metadata service.
+const metadataDenyPolicy = "62-deny-pod-metadata.yaml"
+
+// selectorPolicy is the part of a policy TestPods_AreDeniedTheMetadataService
+// reads: the selector's expressions and the deny rules, which the shared
+// policy type has no use for anywhere else.
+type selectorPolicy struct {
+	Spec struct {
+		EndpointSelector struct {
+			MatchLabels      map[string]string `json:"matchLabels"`
+			MatchExpressions []struct {
+				Key      string   `json:"key"`
+				Operator string   `json:"operator"`
+				Values   []string `json:"values"`
+			} `json:"matchExpressions"`
+		} `json:"endpointSelector"`
+		EgressDeny []rule `json:"egressDeny"`
+	} `json:"spec"`
+}
+
+// selects reports whether the selector picks a pod with these labels.
+func (p selectorPolicy) selects(labels map[string]string) bool {
+	for key, value := range p.Spec.EndpointSelector.MatchLabels {
+		if labels[key] != value {
+			return false
+		}
+	}
+
+	for _, expression := range p.Spec.EndpointSelector.MatchExpressions {
+		value, present := labels[expression.Key]
+		in := present && slices.Contains(expression.Values, value)
+
+		switch expression.Operator {
+		case "In":
+			if !in {
+				return false
+			}
+		case "NotIn":
+			if in {
+				return false
+			}
+		default:
+			panic("unhandled operator " + expression.Operator)
+		}
+	}
+
+	return true
+}
+
+// TestPods_AreDeniedTheMetadataService holds the guard that keeps the user
+// data, and on K3s the join token and CA keys in it, away from pods.
+//
+// Three properties, each a way the guard fails quietly: it must deny, so a
+// later wide allow cannot reopen the address; it must be applied with the
+// allows, or it waits on the default deny's switch; and it must leave the CSI
+// node plugin out, because a deny wins over 61-'s allow and the plugin would
+// exit at start.
+func TestPods_AreDeniedTheMetadataService(t *testing.T) {
+	t.Parallel()
+
+	raw, err := os.ReadFile(filepath.Join("manifests", metadataDenyPolicy))
+	require.NoError(t, err)
+
+	var policies []selectorPolicy
+
+	for _, document := range strings.Split(string(raw), "\n---\n") {
+		var p selectorPolicy
+		require.NoError(t, yaml.Unmarshal([]byte(document), &p))
+
+		for _, deny := range p.Spec.EgressDeny {
+			if slices.Contains(deny.ToCIDR, hcloudMetadataCIDR) {
+				assert.Empty(t, deny.ToPorts, "the deny is narrowed to ports, so the rest stay open")
+
+				policies = append(policies, p)
+			}
+		}
+	}
+
+	require.NotEmpty(t, policies, "%s denies no egress to %s", metadataDenyPolicy, hcloudMetadataCIDR)
+
+	matched, err := filepath.Glob(AllowManifests)
+	require.NoError(t, err)
+	assert.Contains(t, matched, filepath.Join("manifests", metadataDenyPolicy),
+		"the guard is behind the default deny's switch, so it is off by default")
+
+	denied := func(labels map[string]string) bool {
+		return slices.ContainsFunc(policies, func(p selectorPolicy) bool { return p.selects(labels) })
+	}
+
+	const name, component = "k8s:app.kubernetes.io/name", "k8s:app.kubernetes.io/component"
+
+	assert.False(t, denied(map[string]string{name: "hcloud-csi", component: csiNodeComponent}),
+		"the CSI node plugin is denied the metadata service and exits at start")
+	assert.True(t, denied(map[string]string{name: "hcloud-csi", component: "controller"}))
+	assert.True(t, denied(map[string]string{name: "argocd-server", component: csiNodeComponent}),
+		"excluding the node component excluded every chart's node pods")
+	assert.True(t, denied(map[string]string{}), "a pod with no labels reaches the metadata service")
+}
