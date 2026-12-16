@@ -58,6 +58,25 @@ const ControlPlaneLabel = "node-role.kubernetes.io/control-plane"
 // cordoned for the Job's whole deadline.
 const DrainSkipWaitSeconds = 60
 
+// DrainTimeout bounds the whole drain below the Job's deadline (the vendored
+// SYSTEM_UPGRADE_JOB_ACTIVE_DEADLINE_SECONDS, 900s), so an eviction a
+// PodDisruptionBudget refuses fails in the drain's own log rather than as a
+// Job killed for its deadline.
+const DrainTimeout = "10m"
+
+// UpgradeKubectlImage is the kubectl the controller cordons and drains with.
+// Upstream pins rancher/kubectl:v1.30.3, far outside kubectl's one-minor skew
+// against the releases the topology declares; TestUpgradeKubectl_* keeps
+// this within one minor of the example topology's release.
+const UpgradeKubectlImage = "rancher/kubectl:v1.36.2"
+
+// The vendored ConfigMap the controller reads its Job defaults from, and the
+// key that names the kubectl image.
+const (
+	UpgradeControllerEnv = "default-controller-env"
+	KubectlImageKey      = "SYSTEM_UPGRADE_JOB_KUBECTL_IMAGE"
+)
+
 // createUpgradeController installs the vendored CRD and controller, on K3s.
 //
 // A ConfigGroup over the committed copies, as 30-cluster-services installs
@@ -91,12 +110,29 @@ var UpgradeControllerResources = map[string]any{
 }
 
 // boundController sets UpgradeControllerResources on the controller's
-// containers, and leaves every other object as vendored.
+// containers and UpgradeKubectlImage in its Job defaults, and leaves every
+// other object as vendored.
 func boundController(state map[string]any, _ ...pulumi.ResourceOption) {
-	if state["kind"] != "Deployment" {
-		return
-	}
+	switch state["kind"] {
+	case "Deployment":
+		boundContainers(state)
+	case "ConfigMap":
+		metadata, _ := state["metadata"].(map[string]any)
+		if metadata["name"] != UpgradeControllerEnv {
+			return
+		}
 
+		data, _ := state["data"].(map[string]any)
+		if data == nil {
+			data = map[string]any{}
+			state["data"] = data
+		}
+
+		data[KubectlImageKey] = UpgradeKubectlImage
+	}
+}
+
+func boundContainers(state map[string]any) {
 	spec, _ := state["spec"].(map[string]any)
 	template, _ := spec["template"].(map[string]any)
 	podSpec, _ := template["spec"].(map[string]any)
@@ -192,6 +228,7 @@ func AgentPlanSpec(release string) map[string]any {
 		},
 		"drain": map[string]any{
 			"force":                    true,
+			"timeout":                  DrainTimeout,
 			"skipWaitForDeleteTimeout": DrainSkipWaitSeconds,
 		},
 		"upgrade": map[string]any{"image": UpgradeImage},
