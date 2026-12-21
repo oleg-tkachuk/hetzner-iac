@@ -48,8 +48,8 @@ func init() {
 		Chart: Chart{
 			Name:       "cilium",
 			Repo:       "https://helm.cilium.io",
-			Version:    "1.20.5", // app 1.20.5
-			AppVersion: "1.20.5",
+			Version:    "1.20.6", // app 1.20.6
+			AppVersion: "1.20.6",
 			Namespace:  NamespaceKubeSystem,
 		},
 		Workloads: []Object{
