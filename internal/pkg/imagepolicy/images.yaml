@@ -72,13 +72,13 @@ images:
   - repository: quay.io/cilium/hubble-ui
     unsigned:
       reason: Cilium signs no Hubble UI image.
-      tag: v0.13.6
-      digest: sha256:049a80a03585c043d0c3121bdc518c72b0fd42bae07e4bcce0fdb8f1e88041d0
+      tag: v0.13.7
+      digest: sha256:1773bca237e3fc3d922b50f6d0e40ef17f8eca3fe5cd1abc6620eef88a640346
   - repository: quay.io/cilium/hubble-ui-backend
     unsigned:
       reason: Cilium signs no Hubble UI image.
-      tag: v0.13.6
-      digest: sha256:83b3fc763f3d49948c306bf49b08277383e195904b9ca5c0c0022b2112628787
+      tag: v0.13.7
+      digest: sha256:e47a10fb74ee01ac6230895dafb2f180558fbfc4ff3cc0409e767ee995525b0f
 
   - repository: ghcr.io/external-secrets/external-secrets
     signed:
@@ -111,7 +111,7 @@ images:
     unsigned:
       reason: Traefik publishes no cosign signature.
       tag: v3.8.2
-      digest: sha256:2726607832a1f9475c4b011547ccc27bba3d29bca70841696e46fd3f3cdaf267
+      digest: sha256:941d9c397e4e3a22376d0c7d188c441375f42ff6314330a67ab9ea5a21c32968
 
   # Sigstore's policy-controller, and the kubectl its uninstall hook runs.
   # Chainguard signs from a branch, so that identity cannot be held to a tag.
