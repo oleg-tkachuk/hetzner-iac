@@ -39,6 +39,7 @@ here.
 | `outputs_test.go` | every stack output a taskfile reads is declared in Go, and every export is named |
 | `platformnames_test.go` | a shared name is declared once, in internal/pkg/platform, not twice |
 | `release_test.go` | the release publishes only the commit CI passed, one at a time |
+| `renovategroup_test.go` | the rule grouping every minor and patch update is the last one in renovate.json, so nothing splits it |
 | `renovate_test.go` | Renovate against itself: its own regex matches every annotated pin and every pin is annotated, the paths it watches exist, and its schedule is not narrower than a best-effort cron can meet |
 | `resourceoptions_test.go` | no `append` onto a shared option slice, which silently writes into the caller's array |
 | `taskdocs_test.go` | every library task this repository refuses stays in its include's `excludes:` |
