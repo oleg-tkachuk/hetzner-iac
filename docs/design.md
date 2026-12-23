@@ -493,7 +493,7 @@ whether they quote it.
 
 `internal/pkg/charts` is the registry; floating tags are rejected by validation rather
 than by convention. `charts:outdated` compares each pin against its
-upstream repository, and Renovate opens one pull request per chart — see
+upstream repository, and Renovate opens the upgrade pull requests — see
 [ci.md](ci.md#chart-upgrades-arrive-as-pull-requests).
 
 ## Versions

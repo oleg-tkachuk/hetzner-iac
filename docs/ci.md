@@ -192,16 +192,26 @@ Every Renovate pull request auto-merges by rebase once the required checks
 pass, so branch protection is what holds a bad upgrade back. At most five are
 open at once and two are opened per hour.
 
+Every minor and patch update arrives in one pull request, `all non-major
+dependencies`; everything else keeps a pull request of its own:
+
 | Update | Commit type | Grouping |
 |---|---|---|
-| chart, minor or patch | `fix(charts)` | one pull request per chart |
+| any, minor or patch | `fix(deps)` with a chart in it, `chore(deps)` or `ci(deps)` without | one pull request |
 | chart, major | `feat(charts)` | one pull request per chart |
-| Go modules | `chore(deps)` | `k8s.io/**` and `sigs.k8s.io/**` together; other minor and patch moves together |
-| GitHub Actions | `chore(deps)` | one group, pinned to commit digests |
-| pinned CI tools | `chore(ci)` | one group |
-| shared task library | `chore(tasklib)` | — |
-| `pulumi-kit` | `chore(pulumi-kit)` | — |
+| Go modules, major or digest | `chore(deps)` | `k8s.io/**` and `sigs.k8s.io/**` together |
+| GitHub Actions, major or digest | `chore(deps)` | one group for majors, one for digests, pinned to commit digests |
+| pinned CI tools, major | `chore(ci)` | one group |
+| shared task library, major | `chore(tasklib)` | — |
+| `pulumi-kit`, major | `chore(pulumi-kit)` | — |
 | runner image | `ci(runner)` | — |
+
+The non-major group is the last entry of `packageRules`, because Renovate
+applies rules in order and the last `groupName` wins. It is the rule of the
+`group:allNonMajor` preset, written out: a preset's rules run before the file's
+own, so extending it would leave the other groups in charge. One update that
+fails a required check holds the whole pull request. An update that is alone in
+the group keeps its own commit type and scope.
 
 ### Its token, and why vulnerability alerts are off
 
@@ -356,9 +366,11 @@ in it.
 
 Every chart is pinned in [internal/pkg/charts/registry.go](../internal/pkg/charts/registry.go) —
 one file, no version literal anywhere else. Renovate watches it through a regex
-in [.github/renovate.json](../.github/renovate.json) and opens one pull request
-per chart on the Monday schedule, labelled `charts`, with `fix(charts):` so the
-upgrade reaches a release (`feat(charts):` for a major, so the version says so).
+in [.github/renovate.json](../.github/renovate.json) on the Monday
+schedule. Minor and patch upgrades join the pull request for all non-major
+updates, whose type is `fix` when a chart is in it, so the upgrade reaches a
+release. A major gets a pull request of its own with `feat(charts):`, so the
+version says so. Both are labelled `charts`.
 
 **A chart that moves an unsigned image's default tag** leaves its digest pin in
 `internal/pkg/imagepolicy/images.yaml` behind. The post-upgrade task
