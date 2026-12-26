@@ -65,8 +65,8 @@ func init() {
 		Chart: Chart{
 			Name:       "traefik",
 			Repo:       "https://traefik.github.io/charts",
-			Version:    "43.3.0", // app v3.8.2
-			AppVersion: "v3.8.2",
+			Version:    "43.4.0", // app v3.8.3
+			AppVersion: "v3.8.3",
 			Namespace:  Traefik,
 		},
 		Workloads: []Object{
