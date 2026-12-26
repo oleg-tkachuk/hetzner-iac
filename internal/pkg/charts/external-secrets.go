@@ -22,8 +22,8 @@ func init() {
 		Chart: Chart{
 			Name:       "external-secrets",
 			Repo:       "https://charts.external-secrets.io",
-			Version:    "2.15.0", // app v2.15.0
-			AppVersion: "v2.15.0",
+			Version:    "3.0.0", // app v3.0.0
+			AppVersion: "v3.0.0",
 			Namespace:  ExternalSecrets,
 		},
 		Workloads: []Object{
