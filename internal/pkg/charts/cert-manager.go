@@ -20,8 +20,8 @@ func init() {
 		Chart: Chart{
 			Name:       "cert-manager",
 			Repo:       "https://charts.jetstack.io",
-			Version:    "v1.21.3", // app v1.21.3
-			AppVersion: "v1.21.3",
+			Version:    "v1.22.0", // app v1.22.0
+			AppVersion: "v1.22.0",
 			Namespace:  CertManager,
 		},
 		Workloads: []Object{
