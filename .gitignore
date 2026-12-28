@@ -94,8 +94,8 @@ talosconfig
 # Stack topologies. Kept local: adminCIDRs is the operator's own egress
 # address, and this repository is public. cluster.example.yaml is the committed
 # template — copy it to cluster.<stack>.yaml.
-infra/cluster-k8s/cluster.*.yaml
-!infra/cluster-k8s/cluster.example.yaml
+infra/cluster-*/cluster.*.yaml
+!infra/cluster-*/cluster.example.yaml
 
 # docs/ is published — the README maps to it. One thing stays internal:
 # BACKLOG.md is planning, not documentation. The records under adr/ are
