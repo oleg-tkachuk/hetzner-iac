@@ -40,7 +40,7 @@ env:
   # renovate: datasource=github-releases depName=golangci/golangci-lint
   GOLANGCI_VERSION: "v2.16.0"
   # renovate: datasource=pypi depName=checkov
-  CHECKOV_VERSION: "3.4.17"
+  CHECKOV_VERSION: "3.4.18"
   # uv runs the Python scanners, at the versions pinned here, through uvx.
   # Pinned in security.yaml too, to the same version — a test holds the two
   # together, and Renovate bumps both in one pull request.
@@ -53,7 +53,7 @@ env:
   KUBECONFORM_VERSION: "0.8.0"
 
   # renovate: datasource=github-releases depName=lycheeverse/lychee extractVersion=^lychee-v(?<version>.+)$
-  LYCHEE_VERSION: "0.24.2"
+  LYCHEE_VERSION: "0.25.0"
 
 jobs:
   # Decides whether anything in this change can break a check below.
