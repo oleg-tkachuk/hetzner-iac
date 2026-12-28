@@ -15,8 +15,19 @@ task cluster-k3s:apply stack=dev
 task cluster-k3s:kubeconfig stack=dev
 ```
 
-Then point each layer's `clusterStackRef` at `<org>/hetzner-cluster-k3s/dev`
-and apply the layers as for Talos. K3s installs on first boot, so the API
+Then point the layers at it and apply them as for Talos:
+
+```bash
+task platform:init stack=dev tier=cluster-k3s
+task platform:apply stack=dev layer=all
+```
+
+`task up`, `task plan` and `task destroy` take the same `tier=cluster-k3s`.
+`task destroy` does not look for leftovers on K3s: `cluster:orphans` reads the
+Talos tier only. A layer has one stack per name, so a Talos and a K3s cluster
+that run at once need different stack names.
+
+K3s installs on first boot, so the API
 answers a few minutes after the apply returns. The install retries for about
 ten minutes; a node that still has no K3s logs
 `k3s install failed` to `/var/log/cloud-init-output.log`, and only

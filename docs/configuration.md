@@ -225,7 +225,7 @@ Three things are the same in every shape, so none of them is on that list:
 | Key | Where | Meaning |
 |-----|-------|---------|
 | `hcloud:token` | [`infra/cluster-k8s`](../infra/cluster-k8s) | Hetzner API token (secret); `cluster:image:bake` decrypts it from here too |
-| `<layer>:clusterStackRef` | every [layer](../layers) | `<org>/hetzner-cluster/<stack>`; written by `platform:init` |
+| `<layer>:clusterStackRef` | every [layer](../layers) | `<org>/hetzner-cluster/<stack>`, or `hetzner-cluster-k3s` for K3s; written by `platform:init` |
 | `node-platform:hcloudToken` | [`10-node-platform`](../layers/10-node-platform) | optional; overrides the token the cluster stack exports (secret) |
 | `node-platform:cni` | [`10-node-platform`](../layers/10-node-platform) | which CNI to install; empty means `cilium`, the only one implemented |
 | `network-policy:enabled` | [`20-network-policy`](../layers/20-network-policy) | apply the default deny; the allow policies are always applied. `false` by default, see [networking.md](networking.md#the-default-deny-is-opt-in) |

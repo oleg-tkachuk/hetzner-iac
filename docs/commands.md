@@ -25,8 +25,13 @@ layers, so a typo is caught before anything runs:
     task: ... layer has an invalid value : '30-cor'
       (allowed values : [all 10-node-platform 20-network-policy 30-cluster-services 40-ingress 50-gitops])
 
-`task platform:init` needs no reference: it reads the cluster tier's stack name
-from `infra/cluster-k8s` and writes that into every layer. `ref=` overrides it, for
+`task up`, `task plan`, `task destroy` and `task platform:init` also take
+`tier=`, `cluster-k8s` for Talos or `cluster-k3s` for K3s, with no default
+either. The first three refuse to start while a layer's stack points at the
+other tier.
+
+`task platform:init` needs no reference: it reads the stack name of the cluster
+tier it is given and writes that into every layer. `ref=` overrides it, for
 a cluster in another organization or one shared by several layer stacks.
 
 Every task that runs `pulumi up` or `pulumi destroy` asks before it does,
@@ -58,10 +63,10 @@ markers equal to what the workflows invoke.
 |------|------|
 | `task build` | compile every program into `bin/` |
 | `task clean` | remove build output: `bin/` and the layer binaries under `.cache` |
-| `task destroy` | destroy everything: every layer, then the cluster. Asks first, and says what survives |
+| `task destroy tier=cluster-k8s` | destroy everything: every layer, then the cluster. Asks first, and says what survives |
 | `task e2e` | verify a running cluster; read-only |
-| `task plan` | preview the cluster and every layer; change nothing |
-| `task up` | cluster, then every layer in dependency order; asks twice |
+| `task plan tier=cluster-k8s` | preview the cluster and every layer; change nothing |
+| `task up tier=cluster-k8s` | cluster, then every layer in dependency order; asks twice |
 
 None of the four reaches the backup tier. `up` does not create the Storage Box
 and `destroy` does not take it — that is the point of it being a tier, and
@@ -210,7 +215,7 @@ From the shared library's `hcloud` module, not this repository. `console` takes
 | `task platform:apply layer=30-cluster-services target=cert-manager` | apply one component of one layer — see [narrowing to one component](#narrowing-to-one-component) |
 | `task platform:destroy layer=50-gitops` | destroy one layer, or `layer=all` in reverse; asks first |
 | `task platform:destroy layer=30-cluster-services target=cert-manager` | destroy one component; shows what it takes first, and refuses to take dependents without `dependents=yes` |
-| `task platform:init` | create every layer's stack and point it at the cluster |
+| `task platform:init tier=cluster-k8s` | create every layer's stack and point it at that cluster tier |
 | `task platform:layers` | the layer order, in dependency order |
 | `task platform:outputs layer=50-gitops` | one layer's stack outputs, or `layer=all` |
 | `task platform:plan layer=10-node-platform` | preview one layer, or `layer=all` for every one in order |
