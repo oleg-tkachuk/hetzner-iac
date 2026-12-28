@@ -146,3 +146,26 @@ func TestGitignore_KeepsThePolicyPackBinaryOut(t *testing.T) {
 		"check-ignore", "--quiet", "--no-index", "policy/policy").Run()
 	assert.NoError(t, err, "policy/policy is not ignored")
 }
+
+// TestGitignore_KeepsEveryTiersTopologyOut: a stack's topology carries the
+// operator's own address, and the rule named one tier's directory while a
+// second tier read the same kind of file.
+func TestGitignore_KeepsEveryTiersTopologyOut(t *testing.T) {
+	t.Parallel()
+
+	examples, err := filepath.Glob(filepath.Join(repoRoot, "infra", "*", "cluster.example.yaml"))
+	require.NoError(t, err)
+	require.NotEmpty(t, examples, "no example topology found, so this test proved nothing")
+
+	for _, example := range examples {
+		tier := filepath.Base(filepath.Dir(example))
+
+		ignored := func(name string) error {
+			return exec.CommandContext(t.Context(), "git", "-C", repoRoot,
+				"check-ignore", "--quiet", "--no-index", "infra/"+tier+"/"+name).Run()
+		}
+
+		assert.NoError(t, ignored("cluster.dev.yaml"), "infra/%s/cluster.dev.yaml is not ignored", tier)
+		assert.Error(t, ignored("cluster.example.yaml"), "infra/%s/cluster.example.yaml is ignored", tier)
+	}
+}
