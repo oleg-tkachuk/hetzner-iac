@@ -1,6 +1,11 @@
 # yaml-language-server: $schema=https://taskfile.dev/schema.json
 version: "3"
 
+# The tiers a cluster can be built by, one per distribution: TIERS without the
+# backup tier. Spelled out because requires.enum is static schema, and held
+# equal to the tiers that build a cluster by TestClusterTierAnchors_NameEveryClusterTier.
+x-cluster-tiers: &cluster-tiers [cluster-k8s, cluster-k3s]
+
 silent: true
 
 vars:
@@ -108,6 +113,18 @@ vars:
     `task platform:layers` prints the layers. The stack names both the Pulumi
     stack and infra/cluster-k8s/cluster.<stack>.yaml, which is where everything
     about that cluster is described.
+
+  # The same, for the tasks that also choose the cluster tier. No default for
+  # tier= either: both tiers can hold a stack of one name, and a forgotten word
+  # must not decide which cluster a teardown takes.
+  _STACK_TIER_USAGE: |
+    {{.TASK}} needs a stack and a cluster tier, and neither has a default.
+
+        task {{.TASK}} stack=dev tier=cluster-k8s
+
+    cluster-k8s is the Talos cluster and cluster-k3s the K3s one. The stack
+    names both the Pulumi stack and infra/<tier>/cluster.<stack>.yaml, which is
+    where everything about that cluster is described.
 
   # Status markers, the same vocabulary internal/pkg/pulumilog prints from Go and the
   # shared library prints from shell. The shape carries the meaning, so a line
@@ -222,24 +239,42 @@ tasks:
   # ---------------------------------------------------------------------------
 
   up:
-    desc: "Bring up everything from nothing: cluster, then every layer in order"
+    desc: "Bring up everything from nothing: the cluster tier= names, then every layer in order"
+    requires:
+      vars:
+        - name: tier
+          enum: *cluster-tiers
+    deps:
+      - task: platform:_tier:check
+        vars: {_CALLER: '{{default .TASK ._CALLER}}'}
     preconditions:
       - sh: '[ -n "{{.stack}}" ]'
-        msg: "{{._STACK_USAGE}}"
+        msg: "{{._STACK_TIER_USAGE}}"
     # No prompt of its own: the two tasks below each have one, and Task asks
     # per task it runs. A third here would make bringing up a cluster three
     # questions, and the two that remain are the two real decisions — the
     # servers, then everything on them.
     cmds:
-      - task: cluster:apply
+      # The Talos tier's tasks are cluster:*, not cluster-k8s:*. Inline here and
+      # below: Task resolves a call's name without the root vars that read tier.
+      - task: '{{if eq .tier "cluster-k8s"}}cluster{{else}}{{.tier}}{{end}}:apply'
       - task: platform:apply
         vars: {layer: all}
 
   destroy:
-    desc: "Destroy everything this repository created: every layer, then the cluster. Asks first."
+    desc: "Destroy everything this repository created: every layer, then the cluster tier= names. Asks first."
+    requires:
+      vars:
+        - name: tier
+          enum: *cluster-tiers
+    # Before the prompt: layers pointed at the other tier would be destroyed
+    # there, and the servers destroyed here.
+    deps:
+      - task: platform:_tier:check
+        vars: {_CALLER: '{{default .TASK ._CALLER}}'}
     preconditions:
       - sh: '[ -n "{{.stack}}" ]'
-        msg: "{{._STACK_USAGE}}"
+        msg: "{{._STACK_TIER_USAGE}}"
     # Named `destroy`, not `down`, and the reason is the command surface rather
     # than taste.
     #
@@ -269,12 +304,15 @@ tasks:
     # on. So the whole truth is in the prompt below, and Task then asks the two
     # narrower questions as it runs each child.
     prompt: >-
-      DESTROY the {{.stack}} cluster and everything on it? Every platform layer
+      DESTROY the {{.stack}} cluster ({{.tier}}) and everything on it? Every platform layer
       goes first, then the servers, the API load balancer, the network, the
       firewall and the placement group. The ingress load balancer goes with
-      40-ingress, which creates it. KEPT: the Talos secrets bundle (the cluster CA is state, not a
+      40-ingress, which creates it. KEPT:
+      {{if eq .tier "cluster-k3s"}}the CA bundle in the stack's config,
+      {{else}}the Talos secrets bundle (the cluster CA is state, not a
       billed resource; `task cluster:secrets:destroy stack={{.stack}}` removes
-      it and cannot be undone), the Talos snapshot in the Hetzner project, the
+      it and cannot be undone), the Talos snapshot in the Hetzner project,
+      {{end}}the
       backup tier with the etcd snapshots on it — it is billed, and
       `task backup:destroy stack={{.stack}}` is the only thing that takes it —
       any volume on the {{.DATA_STORAGE_CLASS}} class, which retains, so a
@@ -289,22 +327,38 @@ tasks:
       # describing resources that no longer exist.
       - task: platform:destroy
         vars: {layer: all}
-      - task: cluster:destroy
+      - task: '{{if eq .tier "cluster-k8s"}}cluster{{else}}{{.tier}}{{end}}:destroy'
       # What is left, and then the check that says whether anything was. The
       # ordering is the point: orphans reads the Hetzner project, and with no
       # server carrying the cluster's label it knows the cluster is gone and
       # judges against empty claims rather than refusing.
+      #
+      # The Talos tier only: the check reads that tier's token, topology and
+      # kubeconfig, so for K3s it would judge another cluster.
       - cmd: |
-          printf '%s\n' "{{._SKIP}} {{.PROJECT_NAME}} · destroy · kept: the Talos secrets bundle, the project snapshot, and this stack's Pulumi history"
+          if [ "{{.tier}}" = cluster-k3s ]; then
+            printf '%s\n' "{{._SKIP}} {{.PROJECT_NAME}} · destroy · kept: the CA bundle in stack config, and this stack's Pulumi history"
+            printf '%s\n' "{{._WARN}} {{.PROJECT_NAME}} · destroy · leftovers not checked: cluster:orphans reads the Talos tier only — look for volumes in the Hetzner console"
+          else
+            printf '%s\n' "{{._SKIP}} {{.PROJECT_NAME}} · destroy · kept: the Talos secrets bundle, the project snapshot, and this stack's Pulumi history"
+          fi
       - task: cluster:orphans
+        if: '[ "{{.tier}}" = cluster-k8s ]'
 
   plan:
-    desc: "Preview the cluster and every layer without changing anything"
+    desc: "Preview the cluster tier= names and every layer without changing anything"
+    requires:
+      vars:
+        - name: tier
+          enum: *cluster-tiers
+    deps:
+      - task: platform:_tier:check
+        vars: {_CALLER: '{{default .TASK ._CALLER}}'}
     preconditions:
       - sh: '[ -n "{{.stack}}" ]'
-        msg: "{{._STACK_USAGE}}"
+        msg: "{{._STACK_TIER_USAGE}}"
     cmds:
-      - task: cluster:plan
+      - task: '{{if eq .tier "cluster-k8s"}}cluster{{else}}{{.tier}}{{end}}:plan'
       - task: platform:plan
         vars: {layer: all}
 

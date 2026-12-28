@@ -62,8 +62,8 @@ cluster:apply needs a stack, and there is no default.
 ```
 
 **A layer is pointed at a cluster by deriving the reference, not by typing
-it.** `task platform:init stack=<stack>` reads the cluster tier's own stack
-name and writes `<org>/hetzner-cluster/<stack>` into each layer's config. A
+it.** `task platform:init stack=<stack> tier=<tier>` reads that cluster tier's
+own stack name and writes `<org>/hetzner-cluster/<stack>` into each layer's config. A
 hand-typed reference is accepted in silence by everything — nothing compares
 the two halves — and that is how five development layers install into a
 production cluster.

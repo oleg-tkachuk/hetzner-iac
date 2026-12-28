@@ -17,13 +17,15 @@ version: "3"
 # knows `all` is the selector and not a layer.
 x-layers: &layers [all, 10-node-platform, 20-network-policy, 30-cluster-services, 40-ingress, 50-gitops]
 
+# The tiers init can point the layers at. A copy of the root taskfile's anchor,
+# because anchors do not cross files; the same test holds both.
+x-cluster-tiers: &cluster-tiers [cluster-k8s, cluster-k3s]
+
 silent: true
 
 vars:
   _PL_STACK: '{{.stack}}'
   _PL_LAYERS: '{{.LAYERS}}'
-  # The cluster tier — the stack every layer references.
-  _PL_CLUSTER_DIR: '{{.ROOT}}/infra/cluster-k8s'
   # init's row format: one layer per row. A name past the width pushes its own
   # row and no other.
   _PL_ROW: '%-24s %-9s %s'
@@ -40,10 +42,14 @@ tasks:
   # ---------------------------------------------------------------------------
 
   init:
-    desc: "Create the stack for every layer and point it at the cluster (override with ref=<org>/hetzner-cluster/<stack>)"
+    desc: "Create the stack for every layer and point it at the cluster tier= names (override with ref=<org>/<project>/<stack>)"
+    requires:
+      vars:
+        - name: tier
+          enum: *cluster-tiers
     preconditions:
       - sh: '[ -n "{{.stack}}" ]'
-        msg: "{{._STACK_USAGE | replace .TASK (default .TASK ._CALLER)}}"
+        msg: "{{._STACK_TIER_USAGE | replace .TASK (default .TASK ._CALLER)}}"
     cmds:
       # One row per layer. It used to be two sentences per layer — an
       # absolute path, and the cluster reference repeated six times — which
@@ -63,7 +69,7 @@ tasks:
           # several layer stacks.
           ref="{{.ref}}"
           if [ -z "$ref" ]; then
-            ref="$({{.KIT_STACK}} ref "{{._PL_CLUSTER_DIR}}" "{{._PL_STACK}}")"
+            ref="$({{.KIT_STACK}} ref "{{.ROOT}}/infra/{{.tier}}" "{{._PL_STACK}}")"
           fi
 
           printf '%s\n' "{{._RUN}} platform · init · stack {{._PL_STACK}} → cluster $ref"
@@ -101,6 +107,44 @@ tasks:
 
           printf '\n'
           printf '%s\n' "{{._OK}} platform · init · next: task platform:plan layer=all stack={{._PL_STACK}}"
+
+  _tier:check:
+    internal: true
+    cmds:
+      # Refuses when a layer's stack points at another cluster tier than the
+      # one a whole-platform task was given. Read from the stack config file,
+      # where clusterStackRef is plain text, so it needs no backend. A layer
+      # with no config or no reference yet has nothing to disagree with.
+      #
+      # Quiet without a stack, because a dependency runs before the
+      # preconditions of the task that needs it, and that one says what is
+      # missing.
+      - cmd: |
+          set -euo pipefail
+          [ -n "{{.stack}}" ] || exit 0
+
+          want="$(awk '/^name:/ {print $2; exit}' "{{.ROOT}}/infra/{{.tier}}/Pulumi.yaml")"
+          wrong=""
+
+          for layer in {{._PL_LAYERS}}; do
+            config="{{.ROOT}}/layers/${layer}/Pulumi.{{._PL_STACK}}.yaml"
+            [ -f "$config" ] || continue
+
+            ref="$(awk '$1 ~ /:clusterStackRef:$/ {gsub(/["\047]/, "", $2); print $2; exit}' "$config")"
+            [ -n "$ref" ] || continue
+
+            project="${ref%/*}"
+            if [ "${project##*/}" != "$want" ]; then
+              printf '%s\n' "{{._ERR}} platform · ${layer} · points at ${ref}, not at {{.tier}} (${want})" >&2
+              wrong=yes
+            fi
+          done
+
+          if [ -n "$wrong" ]; then
+            printf '\n%s\n' "Pass the tier the layers run on, or point them at this one:" >&2
+            printf '\n%s\n' "    task platform:init stack={{._PL_STACK}} tier={{.tier}}" >&2
+            exit 1
+          fi
 
   targets:
     desc: "Print what a layer's stack holds, as the selectors target= takes; changes nothing"

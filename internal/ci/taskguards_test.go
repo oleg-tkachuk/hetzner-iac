@@ -499,7 +499,7 @@ func TestDestroy_AsksAndSaysWhatSurvives(t *testing.T) {
 	// prefix search over a file that names tasks in prose is the wrong tool
 	// regardless.
 	layers := strings.Index(body, "- task: platform:destroy")
-	cluster := strings.Index(body, "- task: cluster:destroy\n")
+	cluster := strings.Index(body, "- task: '"+tierNamespace+":destroy'\n")
 
 	require.Positive(t, layers, "`destroy` does not destroy the layers")
 	require.Positive(t, cluster, "`destroy` does not destroy the cluster")
@@ -847,4 +847,60 @@ func TestPlatformDestroy_ShowsThePlanBeforeItAsks(t *testing.T) {
 	planner, found := tasks["_destroy:preview"]
 	require.True(t, found, "no _destroy:preview task")
 	assert.Contains(t, planner, previewOnly, "_destroy:preview does not run a preview-only destroy")
+}
+
+// clusterTierAnchor matches the list of tiers that build a cluster.
+var clusterTierAnchor = regexp.MustCompile(`x-cluster-tiers: &cluster-tiers \[([^\]]+)\]`)
+
+// TestClusterTierAnchors_NameEveryClusterTier holds each copy of the list to
+// the tiers that have a topology. K3s was a tier for two weeks while
+// platform:init, up and destroy knew only the Talos one.
+func TestClusterTierAnchors_NameEveryClusterTier(t *testing.T) {
+	t.Parallel()
+
+	root := filepath.Join("..", "..")
+
+	examples, err := filepath.Glob(filepath.Join(root, "infra", "*", "cluster.example.yaml"))
+	require.NoError(t, err)
+	require.NotEmpty(t, examples)
+
+	var tiers []string
+	for _, example := range examples {
+		tiers = append(tiers, filepath.Base(filepath.Dir(example)))
+	}
+
+	for _, file := range []string{"Taskfile.yaml", filepath.Join("tasks", "platform.task.yaml")} {
+		raw, readErr := os.ReadFile(filepath.Join(root, file))
+		require.NoError(t, readErr)
+
+		anchor := clusterTierAnchor.FindStringSubmatch(string(raw))
+		require.NotNil(t, anchor, "no x-cluster-tiers anchor in %s", file)
+		assert.ElementsMatch(t, tiers, splitEnum(anchor[1]),
+			"%s and the tiers under infra/ that have a topology disagree", file)
+	}
+}
+
+// tierNamespace is the start of a call into the chosen tier's tasks.
+const tierNamespace = `{{if eq .tier "cluster-k8s"}}cluster{{else}}{{.tier}}{{end}}`
+
+// TestWholePlatformTasks_TakeAClusterTier holds the tasks that act on a cluster
+// and its layers together to naming the tier, and to refusing layers that run
+// on another one.
+func TestWholePlatformTasks_TakeAClusterTier(t *testing.T) {
+	t.Parallel()
+
+	raw, err := os.ReadFile(filepath.Join("..", "..", "Taskfile.yaml"))
+	require.NoError(t, err)
+
+	tasks := tasksIn(string(raw))
+
+	for _, name := range []string{"up", "plan", "destroy"} {
+		body, found := tasks[name]
+		require.True(t, found, "no `%s` task in Taskfile.yaml", name)
+
+		assert.Contains(t, body, "enum: *cluster-tiers", "`%s` does not require a cluster tier", name)
+		assert.Contains(t, body, "- task: platform:_tier:check",
+			"`%s` does not check that the layers run on the tier it was given", name)
+		assert.Contains(t, body, "- task: '"+tierNamespace+":", "`%s` drives one tier by name", name)
+	}
 }

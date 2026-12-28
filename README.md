@@ -199,7 +199,7 @@ task cluster:apply stack=dev
 
 # 6. Point every layer at it, then apply them in order. The layers read the
 #    token from step 3 through the stack reference.
-task platform:init stack=dev
+task platform:init stack=dev tier=cluster-k8s
 task platform:apply layer=all stack=dev
 
 # 7. Check what you built.
@@ -223,7 +223,7 @@ Without `stack=` the task prints its usage and never reads stdin.
 - An exported `HCLOUD_TOKEN` wins over the stored one.
 - Nodes stay `NotReady` between steps 5 and 6: the cluster tier installs no
   CNI, `layers/10-node-platform` does.
-- `task up stack=dev` does steps 5 and 6 in one go, once the stacks exist.
+- `task up stack=dev tier=cluster-k8s` does steps 5 and 6 in one go, once the stacks exist.
 
 ## Getting back in
 
@@ -310,8 +310,8 @@ topology file.
 
 | Task | Does |
 |------|------|
-| `task up` | cluster, then every layer in dependency order |
-| `task plan` | preview the cluster and every layer; change nothing |
+| `task up tier=cluster-k8s` | cluster, then every layer in dependency order |
+| `task plan tier=cluster-k8s` | preview the cluster and every layer; change nothing |
 | `task cluster:status` | nodes, then anything not Running |
 | `task platform:status` | every stack's last run, and whether they agree on the cluster |
 | `task platform:drift` | every resource changed outside Pulumi |
