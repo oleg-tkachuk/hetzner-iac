@@ -23,7 +23,7 @@ func init() {
 		Chart: Chart{
 			Name:       "argo-cd",
 			Repo:       "https://argoproj.github.io/argo-helm",
-			Version:    "10.20.14", // app v3.6.7
+			Version:    "10.21.2", // app v3.6.7
 			AppVersion: "v3.6.7",
 			Namespace:  "argocd",
 		},

@@ -9,7 +9,7 @@ version: "3"
 # ── Inputs ───────────────────────────────────────────────────────────────────
 # Pass these at the include's own `vars:`, not the consumer's top-level
 # `vars:`. In a repository with more than one component the top level is
-# shared with every other component — see README.md#variable-scoping.
+# shared with every other component — see docs/conventions.md#variable-scoping.
 #
 #   PROJECT_NAME     label in log lines
 #   GO_PKG           package pattern to test/lint       (default ./...)
@@ -460,8 +460,14 @@ tasks:
           # newer version -u found, if any. Indirect modules are listed too,
           # because that is what a module of tools alone is.
           modules="$(go list -mod=mod -m -u -f '{{"{{"}}if not .Main{{"}}"}}{{"{{"}}.Path{{"}}"}} {{"{{"}}.Indirect{{"}}"}} {{"{{"}}with .Update{{"}}"}}{{"{{"}}.Version{{"}}"}}{{"{{"}}end{{"}}"}}{{"{{"}}end{{"}}"}}' all | awk 'NF')"
-          # One line per tool package: its import path and its module's.
-          tools="$(go list -mod=mod -f '{{"{{"}}.ImportPath{{"}}"}} {{"{{"}}with .Module{{"}}"}}{{"{{"}}.Path{{"}}"}}{{"{{"}}end{{"}}"}}' tool | awk 'NF')"
+          # One line per tool package: its import path and its module's. Asked
+          # only of a go.mod with a tool directive: without one, go list warns
+          # that "tool" matched no packages.
+          gomod="$(go mod edit -json)"
+          tools=""
+          case "${gomod}" in
+            *'"Tool": ['*) tools="$(go list -mod=mod -f '{{"{{"}}.ImportPath{{"}}"}} {{"{{"}}with .Module{{"}}"}}{{"{{"}}.Path{{"}}"}}{{"{{"}}end{{"}}"}}' tool | awk 'NF')" ;;
+          esac
           direct="$(printf '%s\n' "${modules}" | awk '$2 == "false"')"
 
           if [ -z "${direct}" ] && [ -z "${tools}" ]; then
