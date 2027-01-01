@@ -66,7 +66,7 @@ env:
   # renovate: datasource=go depName=golang.org/x/vuln
   GOVULNCHECK_VERSION: "v1.11.0"
   # renovate: datasource=pypi depName=zizmor
-  ZIZMOR_VERSION: "1.33.1"
+  ZIZMOR_VERSION: "1.34.0"
   # uv runs the Python scanners, at the versions pinned here, through uvx.
   # Pinned in ci.yaml too, to the same version — a test holds the two
   # together, and Renovate bumps both in one pull request.

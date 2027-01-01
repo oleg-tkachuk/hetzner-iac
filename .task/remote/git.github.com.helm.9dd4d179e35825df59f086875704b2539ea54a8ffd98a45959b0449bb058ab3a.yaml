@@ -17,7 +17,7 @@ version: "3"
 # ── Inputs ───────────────────────────────────────────────────────────────────
 # Pass these at the include's own `vars:`, not the consumer's top-level
 # `vars:`. In a repository with more than one component the top level is
-# shared with every other component — see README.md#variable-scoping.
+# shared with every other component — see docs/conventions.md#variable-scoping.
 #
 #   K8S_CONTEXT   pin a cluster                            (default: current)
 #   HELM_NS       limit to one namespace          (default: every namespace)
